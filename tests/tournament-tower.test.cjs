@@ -9,8 +9,7 @@ test('all ten fighters get a fixed tower of nine unique rivals, excluding themse
   const g=tournament(kind),rivals=Array.from(g.run('campaign.opponents'));
   assert.equal(rivals.length,9);assert.equal(new Set(rivals).size,9);assert.ok(!rivals.includes(kind));
   assert.equal(g.run('state'),'tower');assert.equal(g.run('musicTrack.usage'),'tower');
-  g.key('Enter');g.nodes.get('towerScreen').listeners.pointerdown({target:{tagName:'CANVAS'}});
-  assert.equal(g.run('tower.skip'),null);g.tick(6.2);assert.equal(g.run('state'),'tower');
+  g.tick(6.2);assert.equal(g.run('state'),'tower');
   assert.doesNotThrow(()=>g.run('drawTournamentTower()'));
   g.tick(1.4);assert.equal(g.run('state'),'intro');assert.equal(g.run('cpu.kind'),rivals[0]);
   assert.deepEqual(Array.from(g.run('campaign.opponents')),rivals);
@@ -54,19 +53,31 @@ test('only full match victories advance, preserving all nine difficulty names, s
   }
  }
 });
-test('Enter, mobile touch and controller Start shorten later presentations but hold the correct opponent',()=>{
- for(const input of ['key','touch','start']) {
-  const g=tournament();g.tick(g.run('tower.duration')+.05);win(g);g.tick(2.7);
-  assert.equal(g.run('tower.first'),false);
-  const before=g.run('towerCameraAt(tower.elapsed).y');
-  if(input==='key')g.key('Enter');
-  if(input==='touch')g.nodes.get('towerScreen').listeners.pointerdown({target:{tagName:'CANVAS'}});
-  if(input==='start'){g.sandbox.navigator.getGamepads=()=>[{buttons:Array.from({length:10},(_,i)=>({pressed:i===9}))}];g.run('loop(0)');}
-  assert.ok(g.run('tower.skip'));assert.equal(g.run('towerCameraAt(tower.elapsed).y'),before);
-  g.tick(.15);assert.ok(g.run('towerCameraAt(tower.elapsed).y')<before);
-  g.tick(.25);assert.equal(g.run('state'),'tower');assert.equal(g.run('tower.settled'),true);
-  g.tick(1.99);assert.equal(g.run('state'),'tower');g.tick(.7);assert.equal(g.run('state'),'intro');assert.equal(g.run('cpu.kind'),g.run('campaign.opponents[1]'));
+test('the skip button, Enter and Start immediately select the correct rival on every floor',()=>{
+ for(const input of ['button','key','start']) {
+  const g=tournament(),rivals=Array.from(g.run('campaign.opponents'));
+  for(let i=0;i<2;i++) {
+   assert.equal(g.run('state'),'tower');
+   const skip=g.nodes.get('towerSkipBtn');
+   assert.ok(!skip.disabled);
+   if(input==='button')skip.listeners.click();
+   if(input==='key')g.key('Enter');
+   if(input==='start'){g.sandbox.navigator.getGamepads=()=>[{buttons:Array.from({length:10},(_,i)=>({pressed:i===9}))}];g.run('loop(0)');}
+   assert.equal(g.run('state'),'intro');assert.equal(g.run('cpu.kind'),rivals[i]);
+   assert.equal(g.run('tower'),null);assert.equal(g.run('campaign.index'),i);
+   skip.listeners.click();assert.equal(g.run('cpu.kind'),rivals[i]);
+   if(i===0){win(g);g.tick(2.7);}
+  }
  }
+});
+test('skipping a retry preserves lives and score, skipping victory still opens score entry',()=>{
+ const g=tournament();
+ g.run('campaign.index=3;campaign.retry=true;campaign.score=321;campaign.extraLives=0;showTournamentTower()');
+ const skip=g.nodes.get('towerSkipBtn');
+ skip.listeners.click();assert.equal(g.run('cpu.kind'),g.run('campaign.opponents[3]'));
+ assert.equal(g.run('match.scores[0]'),321);assert.equal(g.run('campaign.extraLives'),0);
+ g.run('campaign.index=8;campaign.completed=true;match.towerShown=true;showTournamentTower(true)');
+ skip.listeners.click();assert.equal(g.run('state'),'finished');assert.equal(g.nodes.get('winnerForm').hidden,false);
 });
 test('final presentation is slower and an exhausted life keeps the usual score-entry flow',()=>{
  const g=tournament();g.tick(g.run('tower.duration')+.05);

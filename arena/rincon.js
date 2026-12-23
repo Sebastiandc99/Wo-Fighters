@@ -204,6 +204,7 @@ window.rinconArena = (() => {
     if(scale===1)return;
     ctx.translate(480,321);ctx.scale(scale,scale);ctx.translate(-480,-321);
   }
+  const linkSkins=[];
   function createPainter(ctx){
     let greenLizard;
     function prop(key,x,y,w,angle=0,direction=1,alpha=1,anchor=1){
@@ -237,14 +238,120 @@ window.rinconArena = (() => {
       ctx.beginPath();ctx.ellipse(0,0,r*stretch,h,0,0,Math.PI*2);ctx.fill();
       return true;
     }
-    function link(x,y,angle,index,scale){
-      ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);
-      const white=index%2,h=white?3:5;
-      ctx.beginPath();ctx.ellipse(0,0,8,h,0,0,Math.PI*2);
-      ctx.lineWidth=7;ctx.strokeStyle='#311b2a';ctx.stroke();
-      ctx.strokeStyle=tint(white?['#fff','#abbcd4','#fff','#65728b']:['#ffebca','#ff3534','#d71e29','#6d0814'],-h-2,h+2);
-      ctx.lineWidth=5;ctx.stroke();ctx.restore();
+    // Shared snapshots of two perpendicular molded safety links. Draw all the far
+    // halves before the near halves so each link actually passes through the next.
+    function linkSkin(white){
+      if(linkSkins[+white])return linkSkins[+white];
+      const unit=4,w=28*unit,h=18*unit;
+      const tilt=(white?-55:35)*Math.PI/180,cs=Math.cos(tilt),sn=Math.sin(tilt);
+      const paint=white?[240,244,250]:[237,21,31];
+      const layers=[0,1].map(()=>{
+        const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+        const g=canvas.getContext('2d');
+        return {canvas,g,pixels:g.createImageData(w,h),depth:new Float32Array(w*h).fill(-Infinity)};
+      });
+      // Sweep a round plastic tube around a stadium-shaped centreline, using a
+      // depth buffer and surface normals for diffuse light, specular and rim light.
+      const rad=2.22,loop=5.1,straight=5;
+      function section(x,y,ax,ay){
+        const layer=layers[+(y*sn>=0)];
+        for(let n=0;n<128;n++){
+          const a=n*Math.PI/64,co=Math.cos(a),si=Math.sin(a);
+          const nx=ax*co,ny=ay*co*cs-si*sn,nz=ay*co*sn+si*cs;
+          if(nz<-.08)continue;
+          const u=Math.floor(w/2+unit*(x+rad*nx)),v=Math.floor(h/2+unit*(y*cs+rad*ny));
+          const k=v*w+u,z=y*sn+rad*nz;
+          if(z<layer.depth[k])continue;
+          layer.depth[k]=z;
+          const light=Math.max(0,-nx*.28-ny*.74+nz*.61);
+          const shine=159*Math.pow(Math.max(0,-nx*.16-ny*.41+nz*.898),32);
+          const rim=57*Math.pow(Math.max(0,ny*.85+nz*.52),14);
+          const shade=(.35+.7*light)*(1-.28*Math.max(0,(Math.abs(x)-7)/3.1)*(nz<.7?1:.38));
+          const px=layer.pixels.data;
+          for(let c=0;c<3;c++)px[k*4+c]=paint[c]*shade+shine+rim*(.74+c*.13);
+          px[k*4+3]=255;
+        }
+      }
+      for(const side of [-1,1]){
+        for(let n=0;n<=90;n++)section((n/45-1)*straight,side*loop,0,side);
+        for(let n=0;n<=210;n++){
+          const a=Math.PI*(n/210-.5),ax=side*Math.cos(a),ay=Math.sin(a);
+          section(side*straight+loop*ax,loop*ay,ax,ay);
+        }
+      }
+      return linkSkins[+white]=layers.map(layer=>{
+        layer.g.putImageData(layer.pixels,0,0);return layer.canvas;
+      });
     }
+    function interlock(links){
+      if(!links.length)return;
+      ctx.save();ctx.imageSmoothingEnabled=true;
+      for(let pass=0;pass<2;pass++){
+        for(const l of links){
+          ctx.save();ctx.translate(l.x,l.y);ctx.rotate(l.angle);ctx.scale(l.sx,l.sy);
+          ctx.drawImage(linkSkin(l.white)[pass],-14,-9,28,18);ctx.restore();
+        }
+      }
+      ctx.restore();
+    }
+    function chainAttack(p,x){
+      const frame=renderedFighter(p.owner),sprite=sample(frame,p.owner);
+      if(!sprite)return throwChain(frame.x+48*p.direction,frame.y-124,x,p.y,p.age);
+      // Pin the first link to the near palm, using the same transform as the actor.
+      const m=frame.motion,extended=sprite.pose===4;
+      const u=frame.facing*m.scaleX*(sprite.offset+sprite.width*(extended?.835:.78));
+      const v=-sprite.height*m.scaleY*(extended?.76:.735);
+      const cs=Math.cos(m.rotation),sn=Math.sin(m.rotation);
+      const hx=frame.x+m.dx+u*cs-v*sn,hy=frame.y+Math.max(-1,m.dy)+u*sn+v*cs;
+      const target=p.owner===player?cpu:player;
+      if(p.contactDone&&target.safetyHold>0){
+        const edge=target.x-p.direction*(stats[target.kind].width+12)*FIGHTER_SCALE;
+        x=p.direction>0?Math.min(x,edge):Math.max(x,edge);
+      }
+      if((x-hx)*p.direction>0)throwChain(hx,hy,x,p.y,p.age);
+    }
+    function throwChain(hx,hy,x,y,t,scale=1){
+      // Resample the catenary by arc length. The links follow the local tangent
+      // even during the snap back, instead of stretching apart on steep slopes.
+      const dx=x-hx,dy=y-hy,span=Math.hypot(dx,dy),pitch=15.7*scale;
+      const wave=Math.min(19*scale,span*.058),sag=Math.min(30*scale,span*.066);
+      let length=0,prevX=hx,prevY=hy;
+      const path=[{x:hx,y:hy,d:0}];
+      for(let i=1;i<=64;i++){
+        const q=i/64,u=hx+dx*q;
+        const v=hy+dy*q+Math.sin(q*Math.PI)*(sag+wave*Math.sin(q*7-t*18));
+        length+=Math.hypot(u-prevX,v-prevY);prevX=u;prevY=v;path.push({x:u,y:v,d:length});
+      }
+      const count=Math.max(1,Math.round(length/pitch)),step=length/count;
+      const links=[];
+      let j=1;
+      for(let i=0;i<=count;i++){
+        const d=i*step;
+        while(j<64&&path[j].d<d)j++;
+        const a=path[j-1],b=path[j],m=(d-a.d)/Math.max(.0001,b.d-a.d);
+        links.push({x:lerp(a.x,b.x,m),y:lerp(a.y,b.y,m),angle:Math.atan2(b.y-a.y,b.x-a.x),
+          white:i%2,sx:Math.max(.5*scale,step/15.7),sy:scale});
+      }
+      interlock(links);
+    }
+    function wrapChain(frame,progress,behind,radius){
+      if(progress<=0)return;
+      const height=guardPixels[frame.kind]*stats[frame.kind].size*FIGHTER_SCALE/270;
+      const span=height*.44,top=frame.y-height*.74,depth=radius*.19;
+      const turns=Math.PI*6,run=turns*radius,links=[];
+      // Keep the red/white phase at the front of all three turns as they tighten.
+      const count=6*Math.max(5,Math.round(Math.hypot(run,span)/(6*13.6)));
+      for(let i=0;i<=Math.floor(progress*count);i++){
+        const q=i/count,a=q*turns-Math.PI/2,sa=Math.sin(a),ca=Math.cos(a);
+        if((sa<0)!==behind)continue;
+        const dx=-sa*run,dy=span+ca*depth*turns;
+        const sx=Math.max(.27,Math.hypot(dx,dy)/(15.7*count));
+        links.push({x:frame.x+ca*radius,y:top+q*span+sa*depth,angle:Math.atan2(dy,dx),
+          white:i%2,sx,sy:.82+.10*sa});
+      }
+      ctx.save();if(behind)ctx.globalAlpha*=.69;interlock(links);ctx.restore();
+    }
+
     function cable(p,x,hx,hy){
       const pts=[];
       for(let i=0;i<=30;i++){
@@ -330,7 +437,7 @@ window.rinconArena = (() => {
       }
       ctx.restore();
     }
-    return {prop,debris,link,cable,block,orb,burst,cigarette,flame,glow};
+    return {prop,debris,chainAttack,throwChain,wrapChain,cable,block,orb,burst,cigarette,flame,glow};
   }
   const iconProps={
     dario:['personnelBus','regionalPlane'],angel:['load','hook'],primitivo:['forklift','container'],
@@ -363,7 +470,7 @@ window.rinconArena = (() => {
         }else if(kind==='fernando'){
           for(let k=0;k<3;k++)fx.cigarette(79,25+k*22,1,-.21,2.3);
         }else if(kind==='german'){
-          for(let k=0;k<7;k++)fx.link(19+k*21,45+14*Math.sin(k),.5*Math.cos(k),k,1.8);
+          fx.throwChain(21,62,147,31,.29,2.1);
         }else if(kind==='linares'){
           fx.cable({y:48,age:.65,direction:1},126,9,48);fx.orb(139,48,.46,16);
         }else return;

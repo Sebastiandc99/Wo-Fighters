@@ -1271,3 +1271,18 @@ button[hidden], .arcade-btn[hidden] { display:none !important; }
 .portrait-dario img {height:86%;object-fit:contain;object-position:center bottom;filter:drop-shadow(4px 6px 2px #0009);}
 .choice-tile[data-pick="dario"] img {object-fit:contain;object-position:center;background:#142341;}
 .selection-guide[data-kind="dario"] {--skill-accent:#ffc27a;--skill-fill:#e9692c;}
+
+/* Keep switching editions and skipping the tower accessible on touch screens. */
+.edition-3d {
+  position:absolute; top:4%; left:3%; z-index:12; display:inline-block;
+  font:italic 800 clamp(10px,1.15cqw,14px) system-ui; color:#ffe16d;
+  background:#041128ed; border:1px solid #92abc6; transform:skew(-7deg);
+  padding:max(8px,.7cqw) max(11px,1.2cqw); text-decoration:none;
+}
+.edition:hover,.edition:focus-visible {outline:2px solid #fff; outline-offset:2px;}
+.tower-controls #towerSkipBtn {
+  color:#101622; border-color:#ffe49c; background:linear-gradient(#ffe774,#ffaf17);
+  text-shadow:none; font-size:clamp(13px,2cqw,24px); min-height:clamp(32px,4cqw,48px);
+}
+.tower-controls #towerSkipBtn:hover {filter:brightness(1.12);}
+.tower-controls #towerSkipBtn:active {transform:translateY(1px);}

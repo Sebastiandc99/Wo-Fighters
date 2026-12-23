@@ -746,7 +746,6 @@ function towerCameraAt(t) {
   const wide={y:768,zoom:.29};
   const focus={y:target,zoom:1.32};
   const blend=(a,b,q)=>({y:lerp(a.y,b.y,smoothstep(q)),zoom:lerp(a.zoom,b.zoom,smoothstep(q))});
-  if(tower.skip) return blend(tower.skip.from,tower.champion?wide:focus,(t-tower.skip.at)/.30);
   t /= TOWER_TIMING_SCALE;
   if(tower.champion) return blend({y:TOWER_FLOORS[TOWER_FLOORS.length-1],zoom:1.32},wide,t/1.55);
   if(tower.retry)return blend({y:target,zoom:1.12},focus,(t-.20)/.90);
@@ -764,12 +763,10 @@ function showTournamentTower(champion=false) {
   ui.resultPanel.hidden=true;
   state="tower"; accumulator=0;
   tower={elapsed:0,loadingElapsed:0,first:campaign.index===0&&!champion&&!campaign.retry,
-    final:campaign.index===campaign.opponents.length-1&&!champion,champion,retry:!!campaign.retry,settled:false,movePlayed:false,skip:null};
+    final:campaign.index===campaign.opponents.length-1&&!champion,champion,retry:!!campaign.retry,settled:false,movePlayed:false};
   campaign.retry=false;
   // Finish the highlight fade-in, hold the rival for two seconds, then fade out.
   tower.duration=champion?3.8*TOWER_TIMING_SCALE:towerSettleAt()+.25+TOWER_RIVAL_HOLD_SECONDS+.35;
-  document.getElementById("towerSkipBtn").disabled=tower.first;
-  document.getElementById("towerSkipBtn").textContent=tower.first?"RECORRIENDO TORRE…":"ENTER / START / TOCAR · CONTINUAR";
   document.getElementById("towerSoundBtn").textContent=muted?"SONIDO OFF":"SONIDO ON";
   const names=campaign.opponents.map((kind,i)=>"Nivel "+(i+1)+": "+stats[kind].name+(campaign.defeated.includes(kind)?", KO":""));
   document.getElementById("towerAnnouncement").textContent=(champion?"CAMPEÓN DEL TORNEO: "+stats[playerChoice].name:
@@ -779,16 +776,8 @@ function showTournamentTower(champion=false) {
   drawTournamentTower();
 }
 
-function skipTournamentTower() {
-  if(state!=="tower" || !tower || tower.first || tower.skip)return;
-  // Short smooth travel, then hold the opponent card; never jump directly into combat.
-  tower.skip={at:tower.elapsed,from:towerCameraAt(tower.elapsed)};
-  tower.duration=towerSettleAt()+.25+TOWER_RIVAL_HOLD_SECONDS+.35;
-  document.getElementById("towerSkipBtn").disabled=true;
-}
-
 function towerSettleAt() {
-  return tower.skip?tower.skip.at+.30:(tower.champion?1.55:tower.retry?1.10:tower.first?2.70:tower.final?2.15:1.60)*TOWER_TIMING_SCALE;
+  return (tower.champion?1.55:tower.retry?1.10:tower.first?2.70:tower.final?2.15:1.60)*TOWER_TIMING_SCALE;
 }
 
 function updateTournamentTower(dt) {
@@ -802,7 +791,12 @@ function updateTournamentTower(dt) {
   if(!tower.settled && tower.elapsed>=towerSettleAt()) {
     tower.settled=true;sfx("towerStop");sfx("confirm");
   }
-  if(tower.elapsed<tower.duration)return;
+  if(tower.elapsed>=tower.duration)finishTowerPresentation();
+}
+
+// The button and natural end use exactly the same opponent, score and victory flow.
+function finishTowerPresentation() {
+  if(state!=="tower" || !tower || !campaign)return;
   const champion=tower.champion;
   stopMusic();stopSynthSounds();tower=null;
   if(champion) {
@@ -3231,9 +3225,10 @@ function loop(now) {
   if(state === "tower") {
     let startPressed=false;
     try {startPressed=Array.from(navigator.getGamepads?.()||[]).some(pad=>pad?.buttons?.[9]?.pressed);} catch (_) { /* Embedded browsers can disable controllers. */ }
-    if(startPressed&&!tower.startHeld)skipTournamentTower();
+    const pressed=startPressed&&!tower.startHeld;
     tower.startHeld=startPressed;
-    drawTournamentTower();
+    if(pressed)finishTowerPresentation();
+    else drawTournamentTower();
   }
   if (["intro", "playing", "paused", "roundOver", "finished", "continue"].includes(state)) {
     if (state !== "paused") draw();
@@ -3689,8 +3684,8 @@ ui.confirmBtn.addEventListener("click", () => { requestMobileLandscape(); sfx("c
 document.querySelectorAll("[data-stage]").forEach(button => button.addEventListener("click", () => chooseStage(button.dataset.stage)));
 document.getElementById("stageBackBtn").addEventListener("click", openSelection);
 document.getElementById("stageConfirmBtn").addEventListener("click", () => { requestMobileLandscape(); beginGame(); });
-document.getElementById("towerSkipBtn").addEventListener("click",skipTournamentTower);
-ui.towerScreen.addEventListener("pointerdown",event=>{if(event.target?.tagName!=="BUTTON")skipTournamentTower();});
+document.getElementById("towerSkipBtn").addEventListener("click",finishTowerPresentation);
+ui.towerScreen.addEventListener("pointerdown",event=>{if(event.target===towerCanvas && tower && !tower.first)finishTowerPresentation();});
 document.getElementById("towerMenuBtn").addEventListener("click",mainMenu);
 document.getElementById("towerSoundBtn").addEventListener("click",()=>{
   toggleSound();
@@ -3761,6 +3756,8 @@ window.addEventListener("keydown", event => {
   if (!event.repeat) unlockGameAudio();
   // Name entry and native buttons keep their own keyboard behavior.
   if (event.target?.tagName === "INPUT" || event.target?.tagName === "TEXTAREA" || state === "ranking") return;
+  if((state==="title" && event.target?.tagName==="A") ||
+     (state==="tower" && event.target?.tagName==="BUTTON" && ["Enter","Space"].includes(event.code)))return;
   const code = event.code || (event.key === " " ? "Space" : event.key.length === 1 ? "Key" + event.key.toUpperCase() : event.key);
   if (state === "paused") {
     if (["Space", "Escape"].includes(code)) { event.preventDefault(); if (!event.repeat) togglePause(); }
@@ -3778,7 +3775,7 @@ window.addEventListener("keydown", event => {
     return;
   }
   if (state === "tower") {
-    if (["Enter", "Space", "GamepadStart"].includes(code))skipTournamentTower();
+    if (["Enter", "Space", "GamepadStart"].includes(code))finishTowerPresentation();
     if (code === "Escape")mainMenu();
     return;
   }
@@ -4911,7 +4908,6 @@ function tickSafetyHold(f,dt) {
   if(!f.safetyHold){f.action='idle';f.actionTime=f.actionDuration=0;f.moveSpec=null;f.queuedAction=null;f.queueTime=0;}
 }
 function safetyLink(x,y,angle,index,scale=1) {
-  if(edition)return edition.link(x,y,angle,index,scale);
   const parity=index%2;
   let path=safetyLinkPaths[parity];
   if(!path && typeof Path2D!=="undefined") {
@@ -4927,15 +4923,17 @@ function safetyLink(x,y,angle,index,scale=1) {
 }
 function drawSafetyChain(p) {
   const x=lerp(p.prevX,p.x,renderAlpha),handX=p.owner.x+p.direction*48,handY=p.owner.y-124;
+  if(edition)return edition.chainAttack(p,x);
   const count=Math.max(2,Math.ceil(Math.abs(x-handX)/13));
   ctx.save();
   for(let i=0;i<=count;i++){
     const q=i/count,curve=Math.sin(q*7-p.age*18)*Math.sin(q*Math.PI)*22;
-    safetyLink(lerp(handX,x,q),lerp(handY,p.y,q)+curve,p.direction<0?Math.PI:0,i,edition?1+.17*Math.cos(q*7-p.age*18):1);
+    safetyLink(lerp(handX,x,q),lerp(handY,p.y,q)+curve,p.direction<0?Math.PI:0,i);
   }
   ctx.restore();
 }
 function drawSafetyHelix(frame,progress,behind,radius) {
+  if(edition)return edition.wrapChain(frame,progress,behind,radius);
   const height=stats[frame.kind].height*FIGHTER_SCALE;
   const key=height+':'+radius;
   let helix=safetyHelices.get(key);
