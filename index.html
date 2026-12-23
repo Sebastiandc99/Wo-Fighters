@@ -30,13 +30,12 @@
       font: bold 13px system-ui, sans-serif; letter-spacing: .04em;
     }
   </style>
-<link rel="stylesheet" href="arena/look.css?v=1"></head>
+</head>
 <body>
   <main id="arcade" class="arcade" aria-label="Wo Fighters">
     <div class="cabinet-bezel" aria-hidden="true"></div>
 
     <section id="titleScreen" class="screen title-screen active" aria-labelledby="gameTitle">
-      <a href="clasico.html" class="edition">CLÁSICO</a>
       <button id="installGame" type="button" hidden>↓ INSTALAR</button>
       <div class="title-center">
         <p class="title-super">ARCADE</p>
@@ -81,16 +80,16 @@
         <span class="select-clock" id="selectClock">∞</span>
       </header>
 
-      <div class="portrait portrait-angel selected" data-portrait="angel" aria-hidden="true"><img src="arena/angel.webp" alt=""><span>ÁNGEL</span></div>
-      <div class="portrait portrait-primitivo" data-portrait="primitivo" aria-hidden="true"><img src="arena/primitivo.webp" alt=""><span>PRIMITIVO</span></div>
-      <div class="portrait portrait-linares" data-portrait="linares" aria-hidden="true"><img src="arena/linares.webp" alt=""><span>J. LINARES</span></div>
-      <div class="portrait portrait-gabriel" data-portrait="gabriel" aria-hidden="true"><img src="arena/gabriel.webp" alt=""><span>GABRIEL</span></div>
-      <div class="portrait portrait-fernando" data-portrait="fernando" aria-hidden="true"><img src="arena/fernando.webp" alt=""><span>HERALDO FICHERO</span></div>
-      <div class="portrait portrait-tren" data-portrait="tren" aria-hidden="true"><img src="arena/tren.webp" alt=""><span>TREN VALENCIA</span></div>
-      <div class="portrait portrait-peluche" data-portrait="peluche" aria-hidden="true"><img src="arena/peluche.webp" alt=""><span>PELUCHE</span></div>
-      <div class="portrait portrait-german" data-portrait="german" aria-hidden="true"><img src="arena/german.webp" alt=""><span>GERMÁN</span></div>
-      <div class="portrait portrait-matias" data-portrait="matias" aria-hidden="true"><img src="arena/matias.webp" alt=""><span>MATÍAS</span></div>
-      <div class="portrait portrait-dario" data-portrait="dario" aria-hidden="true"><img src="arena/dario.webp" alt=""><span>DARÍO</span></div>
+      <div class="portrait portrait-angel selected" data-portrait="angel" aria-hidden="true"><img src="assets/angel-cutout-v2.webp" alt=""><span>ÁNGEL</span></div>
+      <div class="portrait portrait-primitivo" data-portrait="primitivo" aria-hidden="true"><img src="assets/primitivo-cutout-v4.webp" alt=""><span>PRIMITIVO</span></div>
+      <div class="portrait portrait-linares" data-portrait="linares" aria-hidden="true"><img src="assets/linares-portrait-v1.webp" alt=""><span>J. LINARES</span></div>
+      <div class="portrait portrait-gabriel" data-portrait="gabriel" aria-hidden="true"><img src="assets/gabriel-portrait-v1.webp" alt=""><span>GABRIEL</span></div>
+      <div class="portrait portrait-fernando" data-portrait="fernando" aria-hidden="true"><img src="assets/fernando-portrait-v1.webp" alt=""><span>HERALDO FICHERO</span></div>
+      <div class="portrait portrait-tren" data-portrait="tren" aria-hidden="true"><img src="assets/tren-presentation-v3.webp" alt=""><span>TREN VALENCIA</span></div>
+      <div class="portrait portrait-peluche" data-portrait="peluche" aria-hidden="true"><img src="assets/peluche-presentation-v3.webp" alt=""><span>PELUCHE</span></div>
+      <div class="portrait portrait-german" data-portrait="german" aria-hidden="true"><img src="assets/german-portrait-v1.webp" alt=""><span>GERMÁN</span></div>
+      <div class="portrait portrait-matias" data-portrait="matias" aria-hidden="true"><img src="assets/matias-presentation-v4.png" alt=""><span>MATÍAS</span></div>
+      <div class="portrait portrait-dario" data-portrait="dario" aria-hidden="true"><img src="assets/dario-presentation-v1.webp" alt=""><span>DARÍO</span></div>
       <div class="selection-info" aria-live="polite">
         <p id="selectionPrompt" class="selection-kicker">JUGADOR 1 · ELIGE TU LUCHADOR</p>
         <h3 id="selectionName">ÁNGEL</h3>
@@ -102,16 +101,16 @@
       <div class="choice-dock" role="group" aria-label="Elegir luchador">
         <p class="choose-label">CHOOSE YOUR FIGHTER</p>
         <div class="choice-row">
-          <button class="choice-tile selected" type="button" data-pick="angel" aria-label="Elegir a Ángel"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="arena/angel.webp" alt="Ángel"><strong>ÁNGEL</strong></button>
-          <button class="choice-tile" type="button" data-pick="primitivo" aria-label="Elegir a Primitivo"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="arena/primitivo.webp" alt="Primitivo"><strong>PRIMITIVO</strong></button>
-          <button class="choice-tile" type="button" data-pick="peluche" aria-label="Elegir a Peluche"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="arena/peluche.webp" alt="Peluche"><strong>PELUCHE</strong></button>
-          <button class="choice-tile" type="button" data-pick="tren" aria-label="Elegir a Tren Valencia"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="arena/tren.webp" alt="Tren Valencia"><strong>TREN VALENCIA</strong></button>
-          <button class="choice-tile" type="button" data-pick="linares" aria-label="Elegir a J. Linares"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="arena/linares.webp" alt="J. Linares"><strong>J. LINARES</strong></button>
-          <button class="choice-tile" type="button" data-pick="gabriel" aria-label="Elegir a Gabriel"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="arena/gabriel.webp" alt="Gabriel"><strong>GABRIEL</strong></button>
-          <button class="choice-tile" type="button" data-pick="fernando" aria-label="Elegir a Heraldo Fichero"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="arena/fernando.webp" alt="Heraldo Fichero"><strong>HERALDO FICHERO</strong></button>
-          <button class="choice-tile" type="button" data-pick="german" aria-label="Elegir a Germán"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="arena/german.webp" alt="Germán"><strong>GERMÁN</strong></button>
-          <button class="choice-tile" type="button" data-pick="matias" aria-label="Elegir a Matías"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="arena/matias.webp" alt="Matías"><strong>MATÍAS</strong></button>
-          <button class="choice-tile" type="button" data-pick="dario" aria-label="Elegir a Darío"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="arena/dario.webp" alt="Darío"><strong>DARÍO</strong></button>
+          <button class="choice-tile selected" type="button" data-pick="angel" aria-label="Elegir a Ángel"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="assets/angel-cutout-v2.webp" alt="Ángel"><strong>ÁNGEL</strong></button>
+          <button class="choice-tile" type="button" data-pick="primitivo" aria-label="Elegir a Primitivo"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="assets/primitivo-cutout-v4.webp" alt="Primitivo"><strong>PRIMITIVO</strong></button>
+          <button class="choice-tile" type="button" data-pick="peluche" aria-label="Elegir a Peluche"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="assets/peluche-presentation-v3.webp" alt="Peluche"><strong>PELUCHE</strong></button>
+          <button class="choice-tile" type="button" data-pick="tren" aria-label="Elegir a Tren Valencia"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="assets/tren-presentation-v3.webp" alt="Tren Valencia"><strong>TREN VALENCIA</strong></button>
+          <button class="choice-tile" type="button" data-pick="linares" aria-label="Elegir a J. Linares"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="assets/linares-portrait-v1.webp" alt="J. Linares"><strong>J. LINARES</strong></button>
+          <button class="choice-tile" type="button" data-pick="gabriel" aria-label="Elegir a Gabriel"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="assets/gabriel-portrait-v1.webp" alt="Gabriel"><strong>GABRIEL</strong></button>
+          <button class="choice-tile" type="button" data-pick="fernando" aria-label="Elegir a Heraldo Fichero"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="assets/fernando-portrait-v1.webp" alt="Heraldo Fichero"><strong>HERALDO FICHERO</strong></button>
+          <button class="choice-tile" type="button" data-pick="german" aria-label="Elegir a Germán"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="assets/german-portrait-v1.webp" alt="Germán"><strong>GERMÁN</strong></button>
+          <button class="choice-tile" type="button" data-pick="matias" aria-label="Elegir a Matías"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="assets/matias-presentation-v4.png" alt="Matías"><strong>MATÍAS</strong></button>
+          <button class="choice-tile" type="button" data-pick="dario" aria-label="Elegir a Darío"><span class="p1-arrow" aria-hidden="true">▼<small>1P</small></span><img src="assets/dario-presentation-v1.webp" alt="Darío"><strong>DARÍO</strong></button>
         </div>
         <button class="random-select-btn" type="button" data-pick="random" aria-label="Elegir personaje aleatorio">? AL AZAR</button>
         <button id="confirmBtn" class="confirm-btn" type="button">ELEGIR ESCENARIO</button>
@@ -131,7 +130,7 @@
     </section>
 
     <section id="stageScreen" class="screen stage-screen" aria-labelledby="stageTitle">
-      <img id="stagePreview" class="stage-preview" src="arena/stage0.webp" alt="">
+      <img id="stagePreview" class="stage-preview" src="assets/escenario-generadores-v4.webp" alt="">
       <div class="stage-shade" aria-hidden="true"></div>
       <header class="select-header">
         <span class="player-one">1P</span>
@@ -144,9 +143,9 @@
         <p id="stageDescription">Generadores y paneles solares al pie de la cordillera.</p>
       </div>
       <div class="stage-choices" role="group" aria-label="Escenarios disponibles">
-        <button type="button" class="stage-card selected" data-stage="generadores" aria-pressed="true"><img src="arena/stage0.webp" alt="Generadores"><strong>GENERADORES DE RINCÓN</strong></button>
-        <button type="button" class="stage-card" data-stage="planta" aria-pressed="false"><img src="arena/stage1.webp" alt="Planta de proceso"><strong>PLANTA DE PROCESO</strong></button>
-        <button type="button" class="stage-card" data-stage="salinas" aria-pressed="false"><img src="arena/stage2.webp" alt="Piletas de salmuera"><strong>SALINAS</strong></button>
+        <button type="button" class="stage-card selected" data-stage="generadores" aria-pressed="true"><img src="assets/escenario-generadores-v4.webp" alt="Generadores"><strong>GENERADORES DE RINCÓN</strong></button>
+        <button type="button" class="stage-card" data-stage="planta" aria-pressed="false"><img src="assets/escenario-planta.webp" alt="Planta de proceso"><strong>PLANTA DE PROCESO</strong></button>
+        <button type="button" class="stage-card" data-stage="salinas" aria-pressed="false"><img src="assets/escenario-salinas.webp" alt="Piletas de salmuera"><strong>SALINAS</strong></button>
       </div>
       <div class="stage-actions">
         <button id="stageBackBtn" type="button" class="arcade-btn">VOLVER</button>
@@ -282,6 +281,6 @@
   </main>
 
   <script src="mobile.js?v=1"></script>
-  <script src="arena/game3d.js?v=1"></script>
-<script src="arena/rig.js?v=1"></script></body>
+  <script src="game.js?v=20261103-dario-v2"></script>
+</body>
 </html>
