@@ -76,6 +76,7 @@ const stages = {
 };
 const stageRoster = Object.keys(stages);
 const edition = window.rinconArena;
+if(edition)Object.assign(edition,edition.createPainter(ctx));
 if(edition)stageRoster.forEach((key,i)=>stages[key].src="arena/stage"+i+".webp");
 const stageImages = Object.fromEntries(stageRoster.map(key => [key, loadImage(stages[key].src)]));
 
@@ -336,6 +337,7 @@ function updateSelectionGuide(kind) {
   const meters=[["shield","RESIST.","Resistencia",s.resistance,200],["bolt","VELOC.","Velocidad",s.agility,10],["fist","FUERZA","Fuerza",s.normalDamage,10]].map(([symbol,label,name,value,max])=>
     `<div class="arcade-stat" title="${name}: ${value}${max===10?'/10':''}"><span class="stat-symbol">${icon(symbol)}</span><span class="stat-body"><span class="stat-label">${label}</span><span class="stat-meter" role="meter" aria-label="${name}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}"><i style="width:${value/max*100}%"></i></span></span></div>`).join("");
   panel.innerHTML=`<div class="arcade-guide-head"><span>PODERES</span><i>★</i></div><div class="skill-medals">${powers}</div><div class="skill-key">${icon("hit")} DAÑO <span>·</span> ${icon("bolt")} ENERGÍA</div><div class="arcade-stats">${meters}</div>${comboGuide(kind,null,true)}`;
+  edition?.icons(panel,kind);
 }
 function updatePauseGuide() {
   for (const [id,f,rival] of [["pausePowers1",player,cpu],["pausePowers2",cpu,player]]) {
@@ -2318,8 +2320,12 @@ function draw() {
   const parallaxX = Math.sin(stageTime * .55) * 2;
   ctx.save();
   ctx.translate(shakeX, shakeY);
+  if(edition){ctx.save();edition.camera('stage');}
   drawStage(stageImages[stageChoice], parallaxX);
-  if(edition)edition.scene();
+  if(edition){
+    ctx.restore();ctx.save();edition.camera('fans');edition.scene();ctx.restore();
+    ctx.save();edition.camera('fighters');
+  }
 
   ctx.translate(-cameraX, 0);
   if(edition)edition.shadows();
@@ -2330,6 +2336,7 @@ function draw() {
   projectiles.forEach(p => { drawProjectileTrail(p); drawProjectile(p); });
   particles.forEach(drawParticle);
   effects.forEach(drawEffect);
+  if(edition){ctx.restore();ctx.translate(-cameraX,0);}
   fighters.forEach(drawRoundIntroSpeech);
   ctx.restore();
   if (workCinematic) drawWorkCinematic();
@@ -3993,10 +4000,10 @@ function roundIntroSpeaking(f) {
 function drawRoundIntroSpeech(f) {
   if(!roundIntroSpeaking(f))return;
   const frame=renderedFighter(f),width=244,height=64;
-  const mouthX=frame.x+f.facing*25;
+  const mouthX=frame.x+f.facing*25+(edition?(frame.x-cameraX-480)*(edition.zoom('fighters')-1):0);
   const x=Math.max(cameraX+12,Math.min(cameraX+VIEW_WIDTH-width-12,mouthX-width/2));
   // Keep short fighters' bubbles above the central ROUND announcement as well.
-  const y=Math.min(frame.y-stats[f.kind].height*FIGHTER_SCALE-122,136);
+  const y=edition?104:Math.min(frame.y-stats[f.kind].height*FIGHTER_SCALE-122,136);
   const tipX=Math.max(x+20,Math.min(x+width-20,mouthX));
   ctx.save();ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='#211b14';ctx.fillStyle='#fff9e7';
   ctx.shadowColor='rgba(0,0,0,.36)';ctx.shadowBlur=0;ctx.shadowOffsetX=3;ctx.shadowOffsetY=4;
@@ -4060,7 +4067,8 @@ function drawSchedule(p) {
     for(let x=0;x<Math.min(length,260);x+=26){ctx.beginPath();ctx.moveTo(x,-66);ctx.lineTo(x,38);ctx.stroke();}
     for(let y=-66;y<=38;y+=26){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(Math.min(length,260),y);ctx.stroke();}
     ctx.globalAlpha=Math.min(1,p.life*5);
-    for(let i=0;i<5;i++){ctx.fillStyle="#42caff";ctx.fillRect(i*37,-57+i*13,Math.min(32,Math.max(0,length-i*37)),7);}
+    if(edition)for(let i=0;i<5;i++)edition.block(i*37,-53+i*13,Math.min(32,length-i*37),10,'#42caff',p.age*7+i);
+    else for(let i=0;i<5;i++){ctx.fillStyle="#42caff";ctx.fillRect(i*37,-57+i*13,Math.min(32,Math.max(0,length-i*37)),7);}
     const path=()=>{ctx.beginPath();ctx.moveTo(0,-22);for(let x=0;x<length;x+=72){ctx.lineTo(Math.min(x+48,length),-22+(Math.floor(x/72)%2)*22);ctx.lineTo(Math.min(x+48,length),-22+((Math.floor(x/72)+1)%2)*22);}ctx.lineTo(length,0);};
     ctx.shadowColor="#ff244f";ctx.shadowBlur=15;ctx.strokeStyle="#ff244f";ctx.lineWidth=11;path();ctx.stroke();
     ctx.shadowBlur=0;ctx.strokeStyle="#fff0d9";ctx.lineWidth=3;path();ctx.stroke();
@@ -4075,6 +4083,7 @@ function drawSchedule(p) {
       }
       ctx.globalAlpha=.2;ctx.fillRect(bar.x-bar.width/2,bar.y-85,bar.width,80);
       ctx.globalAlpha=1;ctx.shadowColor=bar.color;ctx.shadowBlur=12;
+      if(edition){ctx.shadowBlur=0;edition.block(bar.x-bar.width/2,bar.y,bar.width,24,bar.color,p.age*6);continue;}
       ctx.fillRect(bar.x-bar.width/2,bar.y-12,bar.width,24);ctx.shadowBlur=0;
       ctx.strokeStyle="#ecfaff";ctx.lineWidth=2;ctx.strokeRect(bar.x-bar.width/2,bar.y-12,bar.width,24);
       ctx.fillStyle="#15314c";for(let x=8;x<bar.width;x+=15)ctx.fillRect(bar.x-bar.width/2+x,bar.y-6,2,12);
@@ -4190,6 +4199,7 @@ function drawWaterCharge(f) {
 // WO FIGHTERS: sprites and special attacks use the supplied character concepts.
 // Transparent props share a grounded silhouette and readable scale.
 function drawWorkProp(key,x,y,width,angle=0,direction=1,alpha=1) {
+  if(edition?.prop(key,x,y,width,angle,direction,alpha))return;
   const image=assets[key];
   if(!image?.complete || !image.naturalWidth) return;
   const height=width*(image.naturalHeight || image.naturalWidth)/image.naturalWidth;
@@ -4258,7 +4268,7 @@ function drawWorkProjectile(p) {
     drawWorkProp("forklift",x,FLOOR+bounce,218,p.contactDone?-p.direction*.08:0,p.direction);
     // A rotating spoke on each hub makes the vehicle roll instead of slide.
     ctx.save();ctx.translate(x,FLOOR+bounce);ctx.scale(p.direction,1);
-    for(const wheel of [{x:-89,y:-21,r:11},{x:-23,y:-19,r:13}]){
+    if(!edition)for(const wheel of [{x:-89,y:-21,r:11},{x:-23,y:-19,r:13}]){
       ctx.save();ctx.translate(wheel.x,wheel.y);ctx.rotate(p.age*24);
       ctx.strokeStyle="#9ba8b5";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-wheel.r,0);ctx.lineTo(wheel.r,0);ctx.moveTo(0,-wheel.r);ctx.lineTo(0,wheel.r);ctx.stroke();ctx.restore();
     }ctx.restore();
@@ -4295,6 +4305,7 @@ function updatePersonnelBus(p,dt) {
 function drawPersonnelBus(p) {
   const front=lerp(p.prevX,p.x,renderAlpha),bounce=Math.sin(p.age*38)*.8;
   drawWorkDust(front-p.direction*335,FLOOR,p.age,p.direction,.85);
+  if(edition?.prop('personnelBus',front-p.direction*195,FLOOR+bounce,390,0,p.direction))return;
   ctx.save();ctx.translate(front-p.direction*195,FLOOR+bounce);ctx.scale(p.direction,1);ctx.imageSmoothingEnabled=false;
   const image=assets.personnelBus;
   if(image.complete && image.naturalWidth)ctx.drawImage(image,-195,-390*image.naturalHeight/image.naturalWidth,390,390*image.naturalHeight/image.naturalWidth);
@@ -4323,7 +4334,14 @@ function drawFlightCinematic(c) {
     for(let i=0;i<3;i++){ctx.strokeStyle=`rgba(153,213,255,${.65-i*.15})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(ox+c.direction*28,FLOOR-164,14+i*9+Math.sin(t*19)*2,-1.1,1.1);ctx.stroke();}
   }
   const plane=flightPlaneFrame(c),image=assets.regionalPlane;
-  if(plane && image.complete && image.naturalWidth) {
+  if(plane && edition?.prop('regionalPlane',plane.x,plane.y,plane.width,plane.angle,c.direction,plane.alpha,.5)){
+    ctx.save();ctx.globalAlpha=plane.alpha;ctx.translate(plane.x,plane.y);ctx.rotate(plane.angle);ctx.scale(c.direction,1);
+    ctx.strokeStyle='rgba(230,245,255,.65)';ctx.lineWidth=2;
+    for(const offset of [.11,.29]){
+      ctx.beginPath();ctx.ellipse(plane.width*offset,plane.width*.012,plane.width*.015,plane.width*(.096+.009*Math.sin(t*105)),0,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.restore();
+  }else if(plane && image.complete && image.naturalWidth) {
     ctx.save();ctx.globalAlpha=plane.alpha;ctx.translate(plane.x,plane.y);ctx.rotate(plane.angle);ctx.scale(c.direction,1);ctx.imageSmoothingEnabled=false;
     const h=plane.width*image.naturalHeight/image.naturalWidth;
     ctx.drawImage(image,-plane.width/2,-h/2,plane.width,h);
@@ -4551,6 +4569,7 @@ function drawSuperAtmosphere(c) {
 function drawSuperImpact(c) {
   const age=c.elapsed-c.impactAt;if(age<0 || age>.73)return;
   const colors=superPalette(c.owner.kind),x=c.impactX-cameraX,y=FLOOR-65,q=age/.73;
+  edition?.burst(x,y,q,colors[0]);
   ctx.save();ctx.globalCompositeOperation="screen";
   // Broad flash decays once; it does not strobe or hide the fighters for the sequence.
   if(age<.14) {ctx.globalAlpha=.55*(1-age/.14);ctx.fillStyle=colors[0];ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);}
@@ -4666,6 +4685,7 @@ function drawVoltaic(p) {
     return;
   }
   drawElectricArc(x-p.direction*length,p.y,x+p.direction*12,p.y,p.age,5);
+  edition?.orb(x,p.y,p.age,23);
 }
 function drawVoltaicCharge(f,frame) {
   if(f.action!=='special' || f.specialSpawned || workCinematic)return;
@@ -4683,6 +4703,10 @@ function drawStormCinematic(c) {
   ctx.save();ctx.fillStyle=t<.18?'rgba(1,4,22,.72)':'rgba(1,4,22,.48)';ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);
   drawSuperAtmosphere(c);
   // Crown and raised hands lead the eye up to the storm.
+  if(edition && age<.5){
+    if(age<0)edition.orb(ownerX,FLOOR-249,t,15+30*smoothstep(t/c.impactAt));
+    else edition.orb(x,FLOOR-55,t,68*(1-age*2));
+  }
   if(t<c.impactAt){
     for(let i=0;i<3;i++)drawElectricArc(ownerX-60+i*60,FLOOR-205,ownerX+Math.sin(t*10+i)*70,FLOOR-260-i*12,t,2.5,i);
     for(let i=0;i<3;i++){const a=t-(.65+i*.3);if(a>=0 && a<.22)drawElectricArc(x+(i-1)*92,-20,x+(i-1)*70,FLOOR-12,t,4,i+9);}
@@ -4791,9 +4815,10 @@ function drawConcreteCinematic(c) {
   drawSuperAtmosphere(c);
   const arrival=smoothstep(Math.min(1,Math.max(0,(t-.22)/.28)));
   if(t<1.5) {
-    drawWorkProp('concreteHose',x-85,205-(1-arrival)*290,205,0,1,Math.min(1,(1.5-t)*5));
+    drawWorkProp('concreteHose',x-(edition?65:85),205-(1-arrival)*290,205,0,1,edition?1:Math.min(1,(1.5-t)*5));
     if(t>.45) {
       const bottom=lerp(205,FLOOR,Math.min(1,(t-.45)/.20));
+      if(edition)ctx.globalAlpha=Math.min(1,(1.50-t)*12);
       // Continuous wet stream, textured with the generated concrete artwork.
       ctx.save();ctx.beginPath();
       const streamWidth=yy=>18+Math.sin(t*27+yy*.08)*3+Math.sin(yy*.17-t*18)*2;
@@ -4886,6 +4911,7 @@ function tickSafetyHold(f,dt) {
   if(!f.safetyHold){f.action='idle';f.actionTime=f.actionDuration=0;f.moveSpec=null;f.queuedAction=null;f.queueTime=0;}
 }
 function safetyLink(x,y,angle,index,scale=1) {
+  if(edition)return edition.link(x,y,angle,index,scale);
   const parity=index%2;
   let path=safetyLinkPaths[parity];
   if(!path && typeof Path2D!=="undefined") {
@@ -4905,7 +4931,7 @@ function drawSafetyChain(p) {
   ctx.save();
   for(let i=0;i<=count;i++){
     const q=i/count,curve=Math.sin(q*7-p.age*18)*Math.sin(q*Math.PI)*22;
-    safetyLink(lerp(handX,x,q),lerp(handY,p.y,q)+curve,p.direction<0?Math.PI:0,i);
+    safetyLink(lerp(handX,x,q),lerp(handY,p.y,q)+curve,p.direction<0?Math.PI:0,i,edition?1+.17*Math.cos(q*7-p.age*18):1);
   }
   ctx.restore();
 }
@@ -4966,6 +4992,7 @@ function safetyRainFrame(c,index) {
     angle:p.spin*q+side*age*3.6};
 }
 function drawSafetyCone() {
+  if(edition?.prop('cone',0,0,54))return;
   ctx.lineWidth=3;ctx.strokeStyle='#29202a';ctx.lineJoin='round';
   ctx.fillStyle='#b8521b';ctx.beginPath();ctx.roundRect(-30,-10,60,12,3);ctx.fill();ctx.stroke();
   ctx.beginPath();ctx.moveTo(-23,-10);ctx.lineTo(-7,-63);ctx.lineTo(7,-63);ctx.lineTo(23,-10);ctx.closePath();
@@ -4975,6 +5002,7 @@ function drawSafetyCone() {
   ctx.strokeStyle='#ffc48b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-16,-16);ctx.lineTo(-4,-57);ctx.stroke();
 }
 function drawSafetyHelmet() {
+  if(edition?.prop('helmet',0,0,56))return;
   ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='#29202a';ctx.fillStyle='#fff5e6';
   ctx.beginPath();ctx.moveTo(-24,-6);ctx.bezierCurveTo(-25,-43,25,-43,24,-6);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.fillStyle='#c8cbd0';ctx.beginPath();ctx.moveTo(15,-28);ctx.quadraticCurveTo(25,-20,24,-6);ctx.lineTo(9,-6);ctx.closePath();ctx.fill();
@@ -5059,7 +5087,8 @@ function updateCable(p,dt) {
 function drawCable(p) {
   const x=lerp(p.prevX,p.x,renderAlpha),handX=p.owner.x+p.direction*48,handY=p.owner.y-118;
   ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
-  for(const [width,color] of [[8,'#08131c'],[4,'#52616f'],[1,'#abb8c4']]) {
+  if(edition)edition.cable(p,x,handX,handY);
+  else for(const [width,color] of [[8,'#08131c'],[4,'#52616f'],[1,'#abb8c4']]) {
     ctx.lineWidth=width;ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(handX,handY);
     for(let i=1;i<=24;i++){const q=i/24;ctx.lineTo(lerp(handX,x,q),lerp(handY,p.y,q)+Math.sin(q*7-p.age*20)*Math.sin(q*Math.PI)*26);}
     ctx.stroke();
@@ -5121,7 +5150,7 @@ function drawGanttCinematic(c) {
   ctx.translate(origin,c.owner.y-125);ctx.scale(c.direction,1);
   const length=Math.max(70,(impact-origin)*c.direction),charge=Math.min(1,t/.6);
   ctx.globalAlpha=charge*Math.max(0,Math.min(1,(2.6-t)/.5));
-  ctx.fillStyle="#091d36";ctx.fillRect(-18,-100,260,152);ctx.strokeStyle="#42caff";ctx.lineWidth=1;
+  if(edition){edition.block(-22,-24,274,148,"#091d36",t*.32);ctx.fillStyle="rgba(9,29,54,.67)";}else ctx.fillStyle="#091d36";ctx.fillRect(-18,-100,260,152);ctx.strokeStyle="#42caff";ctx.lineWidth=1;
   for(let x=-18;x<=242;x+=26){ctx.beginPath();ctx.moveTo(x,-100);ctx.lineTo(x,52);ctx.stroke();}
   for(let y=-100;y<=52;y+=26){ctx.beginPath();ctx.moveTo(-18,y);ctx.lineTo(242,y);ctx.stroke();}
   GANTT_HITS.forEach((bar,i)=>{
@@ -5130,6 +5159,7 @@ function drawGanttCinematic(c) {
     const start=i*32,y=lerp(-76+i*32,25,progress),x=lerp(start,length-bar.width/2,progress);
     ctx.globalAlpha=charge;ctx.fillStyle=bar.color;
     if(progress>0){ctx.globalAlpha=.2;ctx.fillRect(x-75,y-12,75,24);ctx.globalAlpha=1;}
+    if(edition)return edition.block(x,y,bar.width,24,bar.color,t*6+i);
     ctx.shadowColor=bar.color;ctx.shadowBlur=12;ctx.fillRect(x,y-12,bar.width,24);ctx.shadowBlur=0;
     ctx.strokeStyle="#ecfaff";ctx.lineWidth=2;ctx.strokeRect(x,y-12,bar.width,24);
     ctx.fillStyle="#15314c";for(let n=8;n<bar.width;n+=15)ctx.fillRect(x+n,y-6,2,12);
@@ -5169,6 +5199,7 @@ function updateCigarettes(p,dt) {
   if(p.life<=0 || p.cigarettes.every(c=>c.done && p.age-c.doneAt>=.24))removeConcrete(p);
 }
 function drawLitCigarette(x,y,direction,angle=0,scale=1) {
+  if(edition)return edition.cigarette(x,y,direction,angle,scale);
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(direction*scale,scale);
   ctx.fillStyle='#24190f';ctx.fillRect(-18,-4,29,8);
   ctx.fillStyle='#f2e5cf';ctx.fillRect(-16,-2,22,4);
@@ -5184,7 +5215,8 @@ function drawCigarettes(p) {
     c.trail.forEach((point,i)=>{
       const fade=(1-i/20)*tailFade,size=5+i*.55;
       ctx.globalAlpha=fade*.54;ctx.fillStyle=i<5?'#f0d7b9':'#c8c6c0';
-      ctx.fillRect(point.x-size/2,point.y-size/2-i*.7,size,size);
+      if(edition)edition.glow(point.x,point.y-i*.7,size,size,'#c9c7bd');
+      else ctx.fillRect(point.x-size/2,point.y-size/2-i*.7,size,size);
       if(i<9){ctx.globalAlpha=fade*.85;ctx.fillStyle=i<3?'#ffe796':'#ee6b26';ctx.fillRect(point.x-p.direction*5,point.y-1,7,3);}
       if(i%3===0){ctx.globalAlpha=fade;ctx.fillStyle='#ffc45b';ctx.fillRect(point.x,point.y+Math.sin(p.age*24+i+index)*9,3,3);}
     });
@@ -5223,6 +5255,7 @@ function drawSmokingFernando(f,frame) {
 }
 // Pixel-shaped flames and smoke use the simulation clock, including during pause.
 function drawSiteFlame(x,y,height,width,t,seed) {
+  if(edition)return edition.flame(x,y,height,width,t,seed);
   ctx.save();
   for(const [scale,color] of [[1,'#d73720'],[.76,'#ff8b2a'],[.45,'#ffe16a']]) {
     const h=height*scale,w=width*scale;
@@ -5286,6 +5319,7 @@ function drawFireCinematic(c) {
     ctx.globalAlpha=fade;
     if(t<2.20){
       const nozzle=c.approachX-cameraX+dir*91,ny=FLOOR-118;
+      edition?.prop('fuel',nozzle-dir*21,ny-10,52,dir*1.1,dir,1,.5);
       const endY=FLOOR-Math.min(130,stats[c.target.kind].height*FIGHTER_SCALE*.65);
       ctx.lineCap='round';
       for(const [width,color] of [[10,'rgba(225,186,87,.35)'],[5,'#e6ce86'],[2,'#fff1bb']]){
@@ -5301,6 +5335,10 @@ function drawFireCinematic(c) {
     ctx.globalAlpha=fade*.62;ctx.fillStyle='#bdad6b';ctx.beginPath();ctx.ellipse(impact,FLOOR+3,30+pour*24,6,0,0,Math.PI*2);ctx.fill();
   }
   ctx.globalAlpha=1;
+  if(edition && t>=2.20 && t<3.35){
+    const drop=smoothstep((t-2.20)/.38);
+    edition.prop("fuel",c.approachX-cameraX+dir*(70-43*drop),lerp(FLOOR-128,FLOOR-25,drop),52,dir*lerp(1.1,0,drop),dir,Math.min(1,(3.35-t)*5),.5);
+  }
   if(t>=2.85 && t<3.35){
     const q=(t-2.85)/.50,x=lerp(c.throwX-cameraX,impact,q),y=lerp(FLOOR-140,FLOOR-106,q)-Math.sin(q*Math.PI)*25;
     for(let i=5;i>=1;i--){ctx.globalAlpha=(1-i/6)*.5;ctx.fillStyle='#e7d7bf';ctx.fillRect(x-dir*i*9,y-i*2,6+i,4+i);}
@@ -5472,7 +5510,8 @@ function drawResidues(p) {
     ctx.save();ctx.globalAlpha=f.alpha;ctx.translate(Math.round(f.x),Math.round(f.y));
     ctx.rotate(Math.round(f.angle*12)/12);
     const size=Math.round(item.size*1.6);
-    ctx.drawImage(residueSprite(item.type,item.tone),-size/2,-size/2,size,size);ctx.restore();
+    if(!edition?.debris(item,size,f.angle))ctx.drawImage(residueSprite(item.type,item.tone),-size/2,-size/2,size,size);
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -5553,6 +5592,7 @@ function lizardState(c,index,elapsed=c.elapsed) {
     y:lerp(point.y,FLOOR+14,u)-Math.sin(u*Math.PI)*32,angle:.7+u*2,alpha:1-u};
 }
 function drawLizard(x,y,direction,angle,length,pose,alpha=1) {
+  if(edition?.prop('lizard',x,y,length,(angle+(pose%2?.055:-.055))*direction,direction,alpha,.5))return;
   const image=assets.matiasLizards;if(!image.complete || !image.naturalWidth)return;
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;
   ctx.translate(Math.round(x),Math.round(y));ctx.scale(direction,1);ctx.rotate(angle);
