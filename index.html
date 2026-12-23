@@ -5,17 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#020716">
   <meta name="description" content="Wo Fighters, juego arcade de lucha para computadora y celular.">
+  <link rel="manifest" href="./wo.webmanifest">
+  <link rel="apple-touch-icon" href="./wo-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="WO Fighters">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>WO FIGHTERS</title>
   <link rel="preload" href="assets/fonts/Bangers-Regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="assets/fonts/VT323-Regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="assets/tournament-tower-v1.webp" as="image">
   <link rel="stylesheet" href="style.css?v=20261103-dario-v2">
+  <style>
+    #arcade button, #arcade button * { touch-action: manipulation; }
+    #gameScreen #game, #gameScreen .touch-controls, #gameScreen .touch-controls * {
+      touch-action: none;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+    }
+    #installGame {
+      position: absolute; z-index: 5;
+      top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right));
+      color: #ffdf64; background: #08162cef; border: 2px solid #dba73a;
+      border-radius: 6px; padding: 8px 12px; min-height: 40px;
+      font: bold 13px system-ui, sans-serif; letter-spacing: .04em;
+    }
+  </style>
 </head>
 <body>
   <main id="arcade" class="arcade" aria-label="Wo Fighters">
     <div class="cabinet-bezel" aria-hidden="true"></div>
 
     <section id="titleScreen" class="screen title-screen active" aria-labelledby="gameTitle">
+      <button id="installGame" type="button" hidden>↓ INSTALAR</button>
       <div class="title-center">
         <p class="title-super">ARCADE</p>
         <h1 id="gameTitle"><span>WO</span> FIGHTERS</h1>
@@ -259,6 +280,7 @@
     <div class="scanlines" aria-hidden="true"></div>
   </main>
 
+  <script src="mobile.js?v=1"></script>
   <script src="game.js?v=20261103-dario-v2"></script>
 </body>
 </html>
