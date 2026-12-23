@@ -1,0 +1,59 @@
+@import url("look.css");
+#arcade .cabinet-bezel,#arcade .select-screen::after{display:none}
+#arcade .screen{inset:0}
+#arcade .title-screen{background:linear-gradient(180deg,#06132938,#050b1a59 60%,#050b1ad9),url(stage1.webp) center/cover}
+#arcade .title-screen::before{background:linear-gradient(90deg,transparent,#041124a8 36%,#041124a8 64%,transparent)}
+.gate{position:absolute;inset:0;pointer-events:none}
+.gate i{position:absolute;bottom:2%;width:41cqw;height:41cqw;left:-5%;background:url(peluche-hd.webp) 0 0/400% 400%;filter:drop-shadow(0 1cqw 1cqw #020812cc)}
+.gate i+i{left:auto;right:-6%;background-image:url(matias-hd.webp);transform:scaleX(-1);width:44cqw;height:44cqw}
+#arcade .title-center{top:19%;width:50%;display:flex;flex-direction:column;align-items:center;gap:1.35cqw}
+#arcade .title-super,#arcade .title-credit{margin:0;padding:.6em;background:none;border:0;transform:none;box-shadow:none;color:white;letter-spacing:.25em;font:800 1.12cqw Arial,sans-serif;text-shadow:0 1px 4px #000}
+#arcade .title-center h1{font-size:9cqw;line-height:1.1;white-space:nowrap;letter-spacing:-.01em;filter:drop-shadow(0 .6cqw .5cqw #000);margin:0 0 1.4cqw;transform:skew(-6deg);background:linear-gradient(#fff 32%,#e7f3ff 51%,#97adca 54%,#fff 85%);background-clip:text;-webkit-text-fill-color:transparent;-webkit-text-stroke:.09cqw #051630;text-shadow:none}
+#arcade .title-center h1 span{-webkit-text-fill-color:#ffcc37}
+#arcade .title-center button{margin:0;width:20cqw;min-height:0;padding:.75cqw;transform:skew(-7deg);font:400 2.3cqw 'KP Display',Impact,sans-serif;letter-spacing:.06em;animation:none;border:.15cqw solid #92abc6;border-radius:0;box-shadow:0 .3cqw .6cqw #0007}
+#arcade .title-center button:hover,#arcade .title-center button:focus-visible{filter:brightness(1.15);outline:2px solid #fff}
+#arcade .title-center #startBtn{color:#071322;background:linear-gradient(165deg,#ffe675,#ffb317);border-color:#fff1b6}
+#arcade .title-credit{font-size:1cqw;letter-spacing:.18em}
+#arcade .edition{font-size:clamp(9px,1.15cqw,14px);padding:.7cqw 1.2cqw}
+#arcade .select-screen{background:linear-gradient(110deg,#0a1a2f63,#061427d9 63%,#040b19eb),url(stage1.webp) center/cover}
+#arcade .portrait img,#arcade .choice-tile img{image-rendering:auto}
+#arcade .choice-tile img{aspect-ratio:1;object-position:center;object-fit:cover}
+#arcade .choice-tile strong{font:700 .82cqw Arial;letter-spacing:0;padding:.45cqw 0;color:white}
+#arcade .choice-tile.selected strong{background:#ffd237;color:#09172d}
+#arcade .selecting-p2 .choice-tile.selected strong{background:#75dafa}
+#arcade .selecting-p2 .choice-tile.selected{border-color:#75dafa;box-shadow:0 0 14px #64cbff8a}
+#arcade .choice-tile .p1-arrow{left:.12cqw;top:0;font-size:0}
+#arcade .choice-tile .p1-arrow small{padding:.25em .4em;background:#ffce33;font:900 1.1cqw Arial;color:#08132a;text-shadow:none}
+#arcade .selecting-p2 .p1-arrow small{background:#75dafa}
+#arcade .select-screen .choice-dock{top:35%;left:55%;width:36%}
+#arcade .choice-dock .choice-row{max-width:none;gap:.45cqw}
+#arcade .selection-guide{left:75%;width:23%;top:42%;max-height:64%;background:linear-gradient(150deg,#182d45ed,#061427ec);border:1px solid #728caa;box-shadow:none}
+#arcade .portrait{width:30%;left:4%;height:58%;top:14%}
+#arcade .portrait img{height:100%;object-position:center top}
+#arcade .portrait span{display:none}
+#arcade .selection-info{left:3%;width:33%;text-align:center;top:74%;bottom:auto}
+#arcade .selection-info h3{font-size:3cqw}
+#arcade .select-screen .select-help{display:none}
+#arcade .stage-screen{background:#0b192c}
+#arcade .health-shell,#arcade .power-shell{border-width:1px}
+#arcade .power-fill{background:linear-gradient(#9bfff6,#0ec2e8 55%,#0084c2)}
+#arcade .name-row strong,#arcade .timer{font-family:"KP Display",Impact,sans-serif;letter-spacing:.045em}
+#arcade .timer{line-height:1.1}
+#arcade .touch-btn{box-shadow:inset 0 1px 1px #e1f2ff88,0 .2cqw .6cqw #00102688}
+
+#arcade .selection-guide{top:14%;max-height:81%;padding:.7cqw}
+#arcade .selection-guide .skill-art{height:4.9cqw;min-height:0}
+#arcade .selection-guide .arcade-stats{gap:.35cqw}
+#arcade .selection-guide .combo-guide{padding-top:.6cqw;margin-top:.6cqw}
+#arcade .selection-guide .combo-entry{margin:.4cqw 0 .5cqw}
+#arcade .selection-guide .combo-legend{font:600 max(8px,.86cqw) Arial}
+#arcade .selection-guide .combo-tip,#arcade .select-clock{display:none}
+#arcade .select-header h2{position:absolute;left:50%;transform:translateX(-50%) skewX(-6deg);white-space:nowrap}
+#arcade .select-screen .choice-dock{top:24%}
+#arcade .select-screen .choice-tile strong{display:grid;place-items:center;min-height:2.5cqw;font-size:max(7px,.88cqw);padding:.1cqw 0}
+#arcade .selection-info p{font-size:1.35cqw}
+#arcade .title-credit{font-family:Arial,sans-serif}
+#arcade .timer{padding:0 .5cqw .2cqw;clip-path:polygon(6% 0,100% 0,94% 100%,0% 100%);text-shadow:none;color:#ffde70}
+#arcade .fight-screen .round-label{top:18%}
+#arcade .fight-screen .desktop-help{font:600 .94cqw Arial,sans-serif}
+#arcade .select-header h2,#arcade .selection-info h3,#arcade .menu-card h2,#arcade .stage-info h3{background:none;-webkit-text-fill-color:#ffe079;-webkit-text-stroke:0;text-shadow:0 .18cqw 0 #913612,0 .3cqw .3cqw #061020;filter:none}

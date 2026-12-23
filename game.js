@@ -75,35 +75,37 @@ const stages = {
   salinas: { name: "SALINAS", src: "assets/escenario-salinas.webp", description: "Piletas de salmuera en el Salar del Rincón." }
 };
 const stageRoster = Object.keys(stages);
+const edition = window.rinconArena;
+if(edition)stageRoster.forEach((key,i)=>stages[key].src="arena/stage"+i+".webp");
 const stageImages = Object.fromEntries(stageRoster.map(key => [key, loadImage(stages[key].src)]));
 
 const assets = {
   cornerCameo: loadImage("assets/corner-cameo-v1.webp"),
-  dario: loadImage("assets/dario-atlas-v1.webp"),
-  darioRoll: loadImage("assets/dario-roll-v2.webp"),
+  dario: edition ? null : loadImage("assets/dario-atlas-v1.webp"),
+  darioRoll: edition ? null : loadImage("assets/dario-roll-v2.webp"),
   personnelBus: loadImage("assets/dario-bus-v1.webp"),
   regionalPlane: loadImage("assets/dario-plane-v1.webp"),
-  matias: loadImage("assets/matias-atlas-v2.png"),
+  matias: edition ? null : loadImage("assets/matias-atlas-v2.png"),
   matiasLizards: loadImage("assets/matias-lizards-v1.webp"),
-  german: loadImage("assets/german-atlas-v1.webp"),
-  germanSignals: loadImage("assets/german-signals-v1.webp"),
-  primitivoIntro: loadImage("assets/primitivo-intro-v1.webp"),
-  pelucheIntro: loadImage("assets/peluche-intro-v1.webp"),
-  gabrielIntro: loadImage("assets/gabriel-intro-v2.webp"),
-  gabrielGuards: loadImage("assets/gabriel-guards-v2.webp"),
-  angelIntro: loadImage("assets/angel-intro-v1.webp"),
-  fernando: loadImage("assets/fernando-atlas-v1.webp"),
-  fernandoHit: loadImage("assets/fernando-hit-v2.webp"),
-  fernandoSuper: loadImage("assets/fernando-super-v3.webp"),
-  workerGuards: loadImage("assets/worker-guards-v1.webp"),
-  gabriel: loadImage("assets/gabriel-atlas-v1.webp"),
-  linares: loadImage("assets/linares-atlas-v1.webp"),
+  german: edition ? null : loadImage("assets/german-atlas-v1.webp"),
+  germanSignals: edition ? null : loadImage("assets/german-signals-v1.webp"),
+  primitivoIntro: edition ? null : loadImage("assets/primitivo-intro-v1.webp"),
+  pelucheIntro: edition ? null : loadImage("assets/peluche-intro-v1.webp"),
+  gabrielIntro: edition ? null : loadImage("assets/gabriel-intro-v2.webp"),
+  gabrielGuards: edition ? null : loadImage("assets/gabriel-guards-v2.webp"),
+  angelIntro: edition ? null : loadImage("assets/angel-intro-v1.webp"),
+  fernando: edition ? null : loadImage("assets/fernando-atlas-v1.webp"),
+  fernandoHit: edition ? null : loadImage("assets/fernando-hit-v2.webp"),
+  fernandoSuper: edition ? null : loadImage("assets/fernando-super-v3.webp"),
+  workerGuards: edition ? null : loadImage("assets/worker-guards-v1.webp"),
+  gabriel: edition ? null : loadImage("assets/gabriel-atlas-v1.webp"),
+  linares: edition ? null : loadImage("assets/linares-atlas-v1.webp"),
   transformer: loadImage("assets/linares-transformer-v1.webp"),
-  angelSignals: loadImage("assets/angel-signals-v1.webp"),
-  angelLowerLoad: loadImage("assets/angel-lowerload-v1.webp"),
-  tren: loadImage("assets/tren-atlas-v2.webp"),
-  peluche: loadImage("assets/peluche-atlas-v2.webp"),
-  pelucheSpecial: loadImage("assets/peluche-special-v2.webp"),
+  angelSignals: edition ? null : loadImage("assets/angel-signals-v1.webp"),
+  angelLowerLoad: edition ? null : loadImage("assets/angel-lowerload-v1.webp"),
+  tren: edition ? null : loadImage("assets/tren-atlas-v2.webp"),
+  peluche: edition ? null : loadImage("assets/peluche-atlas-v2.webp"),
+  pelucheSpecial: edition ? null : loadImage("assets/peluche-special-v2.webp"),
   concrete: loadImage("assets/concrete-v1.webp"),
   concreteSplash: loadImage("assets/concrete-splash-v1.webp"),
   concreteHose: loadImage("assets/concrete-hose-v1.webp"),
@@ -112,11 +114,36 @@ const assets = {
   container: loadImage("assets/container-v4.webp"),
   hook: loadImage("assets/hook-v4.webp"),
   load: loadImage("assets/load-v4.webp"),
-  angel: loadImage("assets/angel-atlas-v3.webp"),
-  primitivo: loadImage("assets/primitivo-atlas-v4.webp")
+  angel: edition ? null : loadImage("assets/angel-atlas-v3.webp"),
+  primitivo: edition ? null : loadImage("assets/primitivo-atlas-v4.webp")
 };
 // Keep artwork for legacy matches, but load it only when a legacy fighter uses it.
 for (const [key, src] of Object.entries({
+  ...(edition ? {
+  "dario": "assets/dario-atlas-v1.webp",
+  "darioRoll": "assets/dario-roll-v2.webp",
+  "matias": "assets/matias-atlas-v2.png",
+  "german": "assets/german-atlas-v1.webp",
+  "germanSignals": "assets/german-signals-v1.webp",
+  "primitivoIntro": "assets/primitivo-intro-v1.webp",
+  "pelucheIntro": "assets/peluche-intro-v1.webp",
+  "gabrielIntro": "assets/gabriel-intro-v2.webp",
+  "gabrielGuards": "assets/gabriel-guards-v2.webp",
+  "angelIntro": "assets/angel-intro-v1.webp",
+  "fernando": "assets/fernando-atlas-v1.webp",
+  "fernandoHit": "assets/fernando-hit-v2.webp",
+  "fernandoSuper": "assets/fernando-super-v3.webp",
+  "workerGuards": "assets/worker-guards-v1.webp",
+  "gabriel": "assets/gabriel-atlas-v1.webp",
+  "linares": "assets/linares-atlas-v1.webp",
+  "angelSignals": "assets/angel-signals-v1.webp",
+  "angelLowerLoad": "assets/angel-lowerload-v1.webp",
+  "tren": "assets/tren-atlas-v2.webp",
+  "peluche": "assets/peluche-atlas-v2.webp",
+  "pelucheSpecial": "assets/peluche-special-v2.webp",
+  "angel": "assets/angel-atlas-v3.webp",
+  "primitivo": "assets/primitivo-atlas-v4.webp"
+} : {}),
   jairo: "assets/jairo-atlas-v1.webp", paula: "assets/paula-atlas-v1.webp",
   padrino: "assets/padrino-atlas-v2.webp", dachshund: "assets/padrino-dog-v1.webp",
   galante: "assets/galante-atlas-v3.webp", kicksA: "assets/kicks-classic-a-v1.png",
@@ -701,7 +728,7 @@ function difficulty() { return campaign && gameMode==="solo" ? TOURNAMENT_DIFFIC
 const towerCanvas = document.getElementById("towerCanvas");
 const towerCtx = towerCanvas.getContext("2d");
 const towerArtwork = loadImage("assets/tournament-tower-v1.webp");
-const towerPortraits = Object.fromEntries(Object.entries({
+const towerPortraits = edition ? Object.fromEntries(roster.map(k=>[k, loadImage("arena/"+k+".webp")])) : Object.fromEntries(Object.entries({
   angel:"assets/angel-cutout-v2.webp", primitivo:"assets/primitivo-cutout-v4.webp",
   peluche:"assets/peluche-presentation-v3.webp", tren:"assets/tren-presentation-v3.webp",
   linares:"assets/linares-portrait-v1.webp", gabriel:"assets/gabriel-portrait-v1.webp",
@@ -801,7 +828,7 @@ function towerPortrait(kind,x,y,w,h) {
   if(!img?.complete || !img.naturalWidth)return;
   const iw=img.naturalWidth,ih=img.naturalHeight||iw;
   // Crop the upper half of the existing presentation to keep faces readable.
-  const sh=ih*.57,sw=Math.min(iw,sh*w/h);
+  const sh=ih*(edition ? .97 : .57),sw=Math.min(iw,sh*w/h);
   towerCtx.drawImage(img,(iw-sw)/2,0,sw,sh,x,y,w,h);
 }
 
@@ -2224,7 +2251,7 @@ function drawStage(image, parallaxX) {
     const surface=document.createElement("canvas");
     surface.width=Math.round(drawWidth*drawingScale);surface.height=Math.round(drawHeight*drawingScale);
     const paint=surface.getContext("2d",{alpha:false});
-    paint.imageSmoothingEnabled=false;
+    paint.imageSmoothingEnabled=!!edition;
     const scale=Math.max(drawWidth/width,drawHeight/height);
     const cropWidth=drawWidth/scale,cropHeight=drawHeight/scale;
     paint.drawImage(image,(width-cropWidth)/2,(height-cropHeight)*.6,cropWidth,cropHeight,0,0,surface.width,surface.height);
@@ -2270,7 +2297,7 @@ function prepareFightRendering() {
   for(const key of concreteSprites.keys())if(![...kinds].some(kind=>key.startsWith(kind+":")))concreteSprites.delete(key);
   electricRasters.clear();electricRasterPixels=0;
   renderWarmQueue=[];
-  if(mobileRendering)for(const kind of kinds)if(roster.includes(kind)) {
+  if(mobileRendering && !edition)for(const kind of kinds)if(roster.includes(kind)) {
     const poses=[...new Set([...Object.values(POSES[kind]),...Array.from({length:15},(_,i)=>i),16,17,
       ...(["angel","linares","gabriel"].includes(kind)?[19]:[]),...(ROUND_TAUNTS[kind]?[20,21]:[]),...(kind==="german"?[19,20,21]:[]),...(kind==="fernando"?[24,25,26,27,28,29]:[]),...(kind==="dario"?[20,21,22,23]:[])])];
     for(const pose of poses)renderWarmQueue.push({kind,pose});
@@ -2292,8 +2319,10 @@ function draw() {
   ctx.save();
   ctx.translate(shakeX, shakeY);
   drawStage(stageImages[stageChoice], parallaxX);
+  if(edition)edition.scene();
 
   ctx.translate(-cameraX, 0);
+  if(edition)edition.shadows();
   drawShadow(player);
   drawShadow(cpu);
   afterimages.forEach(drawAfterimage);
@@ -2407,7 +2436,7 @@ function drawShadow(f) {
   if (isVanished(f)) return;
   const lift = Math.max(0, FLOOR - lerp(f.prevY, f.y, renderAlpha));
   ctx.save();
-  const radius = Math.max(18, (stats[f.kind].width + 15) * FIGHTER_SCALE - lift * .035);
+  const radius = Math.max(18, (stats[f.kind].width + (edition ? 50 : 15)) * FIGHTER_SCALE - lift * .035);
   const x = f.prevX + (f.x - f.prevX) * renderAlpha;
   ctx.translate(x, FLOOR + 3);
   ctx.scale(1, .2);
@@ -2863,7 +2892,8 @@ function updateBoomerang(p,dt) {
   }
 }
 
-function drawSpriteFrame(frame, alpha = 1, ghost = false) {
+function drawSpriteFrame(frame, alpha = 1, ghost = false, actor) {
+  if(edition && edition.draw(frame,alpha,ghost,actor))return;
   const sprite = frame.concrete ? concreteSprite(frame) : blendedSprite(frame);
   if (!sprite) return;
   const cell = 270;
@@ -2930,7 +2960,7 @@ function drawFighter(f) {
     }
   }
   if(f.safetyHold>0)drawSafetyRestraint(f,frame,true);
-  drawSpriteFrame(frame, opacity);
+  drawSpriteFrame(frame, opacity,false,f);
   if(workCinematic?.owner.kind==="matias" && workCinematic.target===f)drawAttachedLizards(frame,workCinematic);
   if(f.kind==="angel" && f.action==="special" && !workCinematic) drawLowerLoadCue(f,frame);
   if(f.kind === "galante") drawGalanteProps(f, frame, opacity);
@@ -4992,7 +5022,7 @@ function drawSafetyCinematic(c) {
     ctx.save();ctx.globalAlpha*=chainFade;
     drawSafetyHelix(frame,wrap,true,radius);
     // Redraw the silhouette between the back and front turns to make a real enclosure.
-    drawSpriteFrame(frame,fade);
+    drawSpriteFrame(frame,fade,false,c.target);
     drawSafetyHelix(frame,wrap,false,radius);ctx.restore();
   }
   // The STOP order triggers a shower of cones and hardhats inside the exclusion zone.
