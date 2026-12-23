@@ -730,7 +730,7 @@ function difficulty() { return campaign && gameMode==="solo" ? TOURNAMENT_DIFFIC
 const towerCanvas = document.getElementById("towerCanvas");
 const towerCtx = towerCanvas.getContext("2d");
 const towerArtwork = loadImage("assets/tournament-tower-v1.webp");
-const towerPortraits = edition ? Object.fromEntries(roster.map(k=>[k, loadImage("arena/"+k+".webp")])) : Object.fromEntries(Object.entries({
+const towerPortraits = edition ? Object.fromEntries(roster.map(k=>[k, document.querySelector('[data-portrait="'+k+'"] img')])) : Object.fromEntries(Object.entries({
   angel:"assets/angel-cutout-v2.webp", primitivo:"assets/primitivo-cutout-v4.webp",
   peluche:"assets/peluche-presentation-v3.webp", tren:"assets/tren-presentation-v3.webp",
   linares:"assets/linares-portrait-v1.webp", gabriel:"assets/gabriel-portrait-v1.webp",
@@ -823,6 +823,12 @@ function towerPortrait(kind,x,y,w,h) {
   const img=towerPortraits[kind];
   if(!img?.complete || !img.naturalWidth)return;
   const iw=img.naturalWidth,ih=img.naturalHeight||iw;
+  // Fit the taller side profiles without stretching the face or cutting off headgear.
+  if(edition && ih>iw){
+    const width=Math.min(w,h*iw/ih);
+    towerCtx.drawImage(img,x+(w-width)/2,y,width,h);
+    return;
+  }
   // Crop the upper half of the existing presentation to keep faces readable.
   const sh=ih*(edition ? .97 : .57),sw=Math.min(iw,sh*w/h);
   towerCtx.drawImage(img,(iw-sw)/2,0,sw,sh,x,y,w,h);
