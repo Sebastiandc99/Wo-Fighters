@@ -3,9 +3,6 @@
 #arcade .screen{inset:0}
 #arcade .title-screen{background:linear-gradient(180deg,#06132938,#050b1a59 60%,#050b1ad9),url(stage1.webp) center/cover}
 #arcade .title-screen::before{background:linear-gradient(90deg,transparent,#041124a8 36%,#041124a8 64%,transparent)}
-.gate{position:absolute;inset:0;pointer-events:none}
-.gate i{position:absolute;bottom:2%;width:41cqw;height:41cqw;left:-5%;background:url(peluche-hd.webp) 0 0/400% 400%;filter:drop-shadow(0 1cqw 1cqw #020812cc)}
-.gate i+i{left:auto;right:-6%;background-image:url(matias-hd.webp);transform:scaleX(-1);width:44cqw;height:44cqw}
 #arcade .title-center{top:19%;width:50%;display:flex;flex-direction:column;align-items:center;gap:1.35cqw}
 #arcade .title-super,#arcade .title-credit{margin:0;padding:.6em;background:none;border:0;transform:none;box-shadow:none;color:white;letter-spacing:.25em;font:800 1.12cqw Arial,sans-serif;text-shadow:0 1px 4px #000}
 #arcade .title-center h1{font-size:9cqw;line-height:1.1;white-space:nowrap;letter-spacing:-.01em;filter:drop-shadow(0 .6cqw .5cqw #000);margin:0 0 1.4cqw;transform:skew(-6deg);background:linear-gradient(#fff 32%,#e7f3ff 51%,#97adca 54%,#fff 85%);background-clip:text;-webkit-text-fill-color:transparent;-webkit-text-stroke:.09cqw #051630;text-shadow:none}
