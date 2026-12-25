@@ -10,7 +10,7 @@ window.rinconArena = (() => {
   for (const name of Object.keys(frames)) {
     const image = images[name] = new Image();
     image.decoding = 'async';
-    image.src = 'arena/' + name + (profileSheets.has(name) ? '-v11.webp' : updatedSheets.has(name) ? '-v9.webp' : '-hd.webp');
+    image.src = 'arena/' + name + (name === 'fernando' ? '-v12.webp' : profileSheets.has(name) ? '-v11.webp' : updatedSheets.has(name) ? '-v9.webp' : '-hd.webp');
   }
 
   // Camera at z=-760. At z=0 a world unit is a pixel, as in the combat engine.
