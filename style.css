@@ -1234,7 +1234,8 @@ button[hidden], .arcade-btn[hidden] { display:none !important; }
 /* Tournament ladder keeps the same 960 × 540 landscape viewport as the fight. */
 .tower-screen {background:#020610;}
 #towerCanvas {position:absolute;inset:0;width:100%;height:100%;}
-.tower-controls {position:absolute;bottom:1.1%;left:2%;right:2%;display:flex;justify-content:space-between;gap:1%;}
+.tower-controls {position:absolute;inset:0 2% 2%;z-index:4;display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none;}
+.tower-controls button {pointer-events:auto;}
 .tower-controls button {padding:.38em .85em;border:2px solid #c39236;background:linear-gradient(135deg,#193046,#06101def);color:#ffe5a3;font:400 clamp(12px,1.8cqw,23px)/1.1 "KP Display",Impact,sans-serif;letter-spacing:.06em;text-shadow:2px 2px #000;box-shadow:3px 3px #0009,inset 0 1px #ffe9a745;min-height:30px;touch-action:manipulation;cursor:pointer;}
 .tower-controls button:disabled {opacity:.65;cursor:default;}
 .tower-controls button:focus-visible {outline:2px solid #fff0ab;outline-offset:2px;}
@@ -1280,9 +1281,18 @@ button[hidden], .arcade-btn[hidden] { display:none !important; }
   padding:max(8px,.7cqw) max(11px,1.2cqw); text-decoration:none;
 }
 .edition:hover,.edition:focus-visible {outline:2px solid #fff; outline-offset:2px;}
+
 .tower-controls #towerSkipBtn {
-  color:#101622; border-color:#ffe49c; background:linear-gradient(#ffe774,#ffaf17);
-  text-shadow:none; font-size:clamp(13px,2cqw,24px); min-height:clamp(32px,4cqw,48px);
+  position:absolute;right:0;top:45%;width:23cqw;min-height:clamp(42px,6.5cqw,88px);
+  display:flex;align-items:center;justify-content:center;gap:.48em;padding:.46em .55em;
+  color:#111a29;border:2px solid #fff3bb;border-radius:.32em;background:linear-gradient(#ffec86,#ffb21d);
+  text-shadow:none;font-size:clamp(12px,2.05cqw,32px);letter-spacing:.025em;line-height:1.05;
+  box-shadow:0 .17em #ae6010,0 .28em .75em #000c,0 0 1.35em #ffc12b59;
 }
+.tower-controls .skip-icon {
+  flex:none;width:1.18em;height:.94em;background:currentColor;
+  clip-path:polygon(0 0,50% 48%,50% 0,100% 50%,50% 100%,50% 52%,0 100%);
+}
+
 .tower-controls #towerSkipBtn:hover {filter:brightness(1.12);}
 .tower-controls #towerSkipBtn:active {transform:translateY(1px);}

@@ -132,14 +132,15 @@ window.rinconArena = (() => {
       if(!a)continue;
       const lift=Math.max(0,FLOOR-frame.y),m=frame.motion;
       ctx.save();
-      ctx.translate(frame.x+m.dx,FLOOR);
+      ctx.translate(frame.x+m.dx+(a.dx||0),FLOOR);
       ctx.imageSmoothingEnabled=true;
       if(stageChoice!=='generadores' && lift<48 && a.pose!==11){
-        ctx.save();ctx.scale(frame.facing,-.82);ctx.globalAlpha=.14*(1-lift/48);
+        ctx.save();ctx.scale(frame.facing,-.82);if(a.tilt)ctx.rotate(a.tilt*frame.facing);ctx.globalAlpha=.14*(1-lift/48);
         ctx.drawImage(a.image,...a.tile,a.offset,-a.height-lift,a.width,a.height);
         ctx.restore();
       }
       ctx.transform(frame.facing,0,stageChoice==='generadores'?-.48:.39,.16,0,0);
+      if(a.tilt)ctx.rotate(a.tilt*frame.facing);
       ctx.globalAlpha=.38*(1-lift/330);
       ctx.drawImage(silhouette(a),a.offset,-a.height-lift,a.width,a.height);
       ctx.restore();
@@ -162,8 +163,8 @@ window.rinconArena = (() => {
     }else{
       const low=pose===8||pose===5;
       const dy=low?0:f.grounded && !f.knockdown && pose!==12?Math.max(-1,m.dy):m.dy;
-      ctx.translate(frame.x+m.dx,frame.y+dy);
-      ctx.rotate(m.rotation);
+      ctx.translate(frame.x+m.dx+(a.dx||0),frame.y+dy);
+      ctx.rotate(m.rotation+(a.tilt||0));
       ctx.scale(frame.facing*m.scaleX,low?1:m.scaleY);
     }
     ctx.drawImage(image,...tile,offset,-height,width,height);
@@ -184,30 +185,48 @@ window.rinconArena = (() => {
     if(state!=='intro' && !(state==='paused' && pauseFrom==='intro'))return 1;
     return Math.min(1,introElapsed/ROUND_AUDIO[match.round].timing.fight);
   }
+  // The two fighters answer each other. Their final stance lands before the bell.
+  // Distance of the step, body lean, depth of the knee bend, time of the gesture.
+  const entrances={
+    angel:[11,.036,.034,.33],german:[8,.025,.025,.39],primitivo:[6,.018,.039,.44],
+    linares:[15,.044,.032,.36],gabriel:[12,.035,.029,.36],fernando:[9,.031,.026,.42],
+    matias:[10,.029,.026,.34],tren:[15,.043,.038,.37],peluche:[10,.035,.032,.39],
+    dario:[8,.022,.034,.41]
+  };
   function greeting(f,kind,height,q){
     const [sheet,start]=lookup[kind],image=images[sheet];
     if(!image.naturalWidth)return;
-    const t=smoothstep((q-(f===fighters[0] ? .035 : .16))/.78);
-    const i=t<.10?0:t<.36?1:t<.78?2:t<.90?1:3;
+    const [step,lean,bend,beat]=entrances[kind];
+    const reply=f===fighters[0]?0:.135;
+    const t=Math.max(0,Math.min(1,(q-reply)/(.87-reply)));
+    const i=t<beat-.18?0:t<beat+.06?1:t<.79?2:3;
+    const windup=Math.sin(Math.PI*smoothstep(t/beat));
+    const push=smoothstep((t-beat+.09)/.21)-smoothstep((t-.68)/.29);
+    const plant=Math.sin(Math.PI*smoothstep((t-.73)/.27));
+    const dx=f.facing*step*(push-.34*windup);
+    const tilt=f.facing*lean*(push-.59*windup-.22*plant);
     const tile=frames[sheet][start+i];
-    height*=1-.027*Math.sin(Math.PI*t)**2-.016*Math.sin(Math.PI*t*3);
+    height*=1-bend*(windup+.68*plant)+.008*push;
     const width=height*tile[2]/tile[3];
-    return {f,pose:30+i,image,tile,height,width,offset:-width*.5};
+    return {f,pose:30+i,image,tile,height,width,offset:-width*.5,dx,tilt};
   }
-  // Dolly through the layers and settle on the regular combat view at the cue.
+  // Separate parallax planes. Keep the backdrop full bleed and land at 1:1.
   function zoom(layer){
     const t=introTime();
     if(t>=1)return 1;
-    const approach=smoothstep(t/.67),settle=smoothstep((t-.67)/.33);
-    const near=layer==='stage'?.125:layer==='fans'?.195:.29;
-    const wide=layer==='stage'?0:layer==='fans'?.14:.27;
-    return 1-wide*(1-approach)+near*(approach-settle);
+    const approach=smoothstep(t/.56),drift=smoothstep((t-.46)/.25);
+    const settle=smoothstep((t-.71)/.29);
+    const near=layer==='stage'?.14:layer==='fans'?.225:.37;
+    const wide=layer==='stage'?0:layer==='fans'?.47:.54;
+    return 1-wide*(1-approach)+near*(.88*approach+.12*drift-settle);
   }
   function camera(layer){
     const scale=zoom(layer);
     if(scale===1)return;
-    ctx.translate(480,321);ctx.scale(scale,scale);ctx.translate(-480,-321);
+    const pivot=321+46*(1-smoothstep(introTime()/.5));
+    ctx.translate(480,pivot);ctx.scale(scale,scale);ctx.translate(-480,-pivot);
   }
+
   const linkSkins=[];
   function createPainter(ctx){
     let greenLizard;
