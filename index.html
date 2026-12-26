@@ -14,7 +14,7 @@
   <link rel="preload" href="assets/fonts/Bangers-Regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="assets/fonts/VT323-Regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="assets/tournament-tower-v1.webp" as="image">
-  <link rel="stylesheet" href="style.css?v=entrada13">
+  <link rel="stylesheet" href="style.css?v=combate14">
   <style>
     #arcade button, #arcade button * { touch-action: manipulation; }
     #gameScreen #game, #gameScreen .touch-controls, #gameScreen .touch-controls * {
@@ -38,7 +38,7 @@
 
     <section id="titleScreen" class="screen title-screen active" aria-labelledby="gameTitle">
       <button id="installGame" type="button" hidden>↓ INSTALAR</button>
-      <a class="edition" href="clasico.html?v=entrada13">VERSIÓN CLÁSICA</a>
+      <a class="edition" href="clasico.html?v=combate14">VERSIÓN CLÁSICA</a>
       <div class="title-center">
         <p class="title-super">SALAR DEL RINCÓN</p>
         <h1 id="gameTitle"><span>WO</span> FIGHTERS</h1>
@@ -186,7 +186,7 @@
       <div id="announcement" class="announcement" aria-live="assertive"></div>
       <div id="pauseMenu" class="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
         <div class="pause-card"><h2 id="pauseTitle">PAUSA</h2>
-          <div class="pause-guide">
+          <div id="pauseGuide" class="pause-guide" tabindex="0" aria-label="Controles, poderes y combos">
             <section class="pause-controls" aria-label="Guía de controles">
               <h3>CONTROLES</h3>
               <div class="control-columns">
@@ -283,7 +283,7 @@
   </main>
 
   <script src="mobile.js?v=1"></script>
-  <script src="arena/rincon.js?v=entrada13"></script>
-  <script src="game.js?v=perfiles9"></script>
+  <script src="arena/rincon.js?v=combate14"></script>
+  <script src="game.js?v=combate14"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 // Test the real engine and real input handlers without a browser or third-party dependencies.
-function game(sourcePath = path.join(__dirname, "..", "game.js")) {
+function game(sourcePath = path.join(__dirname, "..", "game.js"),{arena3d=false}={}) {
   const nodes = new Map();
   const requestedImages = [];
   const context2d = new Proxy({}, {
@@ -13,7 +13,7 @@ function game(sourcePath = path.join(__dirname, "..", "game.js")) {
     if (!nodes.has(id)) {
       const classes = new Set();
       nodes.set(id, {
-        dataset, children: [], value: "", focus() {}, appendChild(child) { this.children.push(child); }, replaceChildren(...children) { this.children = children; }, style: {}, hidden: false, disabled: false, textContent: "", width: 960, height: 540,
+        dataset, querySelectorAll(){return [];}, children: [], value: "", focus() {}, appendChild(child) { this.children.push(child); }, replaceChildren(...children) { this.children = children; }, style: {}, hidden: false, disabled: false, textContent: "", width: 960, height: 540,
         classList: {
           add: key => classes.add(key), remove: key => classes.delete(key),
           contains: key => classes.has(key),
@@ -59,6 +59,7 @@ function game(sourcePath = path.join(__dirname, "..", "game.js")) {
     },
     performance: { now: () => 0 }, requestAnimationFrame() {}, setTimeout() {}, console, URL
   });
+  if(arena3d)vm.runInContext(fs.readFileSync(path.join(__dirname,"..","arena","rincon.js"),"utf8"),sandbox);
   vm.runInContext(fs.readFileSync(sourcePath, "utf8"), sandbox);
   const run = code => vm.runInContext(code, sandbox);
   run('muted = true; aiEnabled = false; startGame("sergio"); state = "playing";');

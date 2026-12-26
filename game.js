@@ -231,6 +231,14 @@ const fighterPowers = {
 // P/K are the existing punch/kick buttons; U/D/B are down+punch,
 // down+kick and away+kick. Every queued token still needs its own press.
 const MELEE_COMBOS = {
+  matias: [
+    {name:"Barrido limpio", tokens:["P","D","B"], effect:"Barrida y volea"},
+    {name:"Cadena de reciclaje", tokens:["K","P","P","U"], effect:"Doble puño y gancho final"}
+  ],
+  dario: [
+    {name:"Cambio de andén", tokens:["P","K","B"], effect:"Patada y volea con empuje"},
+    {name:"Última parada", tokens:["K","D","U"], effect:"Barrida y gancho final"}
+  ],
   german: [
     {name:"Inspección de choque", tokens:["P","P","K"], effect:"Dos puños y patada pesada"},
     {name:"Cierre de sector", tokens:["K","D","U"], effect:"Barrida y gancho final"}
@@ -265,6 +273,8 @@ const MELEE_COMBOS = {
   ]
 };
 const COMBO_PROFILES = {
+  matias:{tempo:1.12, impact:1.06, advance:94, finishKnock:375},
+  dario:{tempo:1.01, impact:1.14, advance:80, finishKnock:410},
   german:{tempo:.91, impact:1.20, advance:66, finishKnock:425},
   angel:{tempo:1.10, impact:1.07, advance:92, finishKnock:380},
   primitivo:{tempo:.91, impact:1.25, advance:64, finishKnock:440},
@@ -355,6 +365,11 @@ function timedMove(f, spec, evasion=false, action=null) {
 }
 
 const roster = ["angel", "primitivo", "peluche", "tren", "linares", "gabriel", "fernando", "german", "matias", "dario"];
+// Normal projectiles in the 3D arena can cross the full playable separation.
+// Keep ultimate ranges, costs, and the classic edition's distance table intact.
+if(edition)for(const kind of roster){
+  if(stats[kind].powerRange)stats[kind].powerRange=MAX_FIGHTER_DISTANCE;
+}
 const FLOOR = 448;
 const STEP = 1 / 120;
 const JUMP_BOOST = 1.25;
@@ -683,9 +698,23 @@ function openSelection() {
   sfx("start");
 }
 
+// Prepare only the selected arena while the player is still in the menus.
+// A stale decode must never evict the current fight's background.
+function warmArena(key){
+  const image=stageImages[key];
+  if(!edition || !image?.decode)return;
+  image.decode().then(()=>{
+    const prepare=()=>{
+      if(key===stageChoice && (state==="stage"||state==="tower"))prepareStageRaster(image);
+    };
+    if(window.requestIdleCallback)window.requestIdleCallback(prepare,{timeout:250});
+    else requestAnimationFrame(prepare);
+  }).catch(()=>{}); // drawStage handles incomplete images and retries on the next frame.
+}
 function chooseStage(key, playSound = true) {
   if (!stages[key]) return;
   stageChoice = key;
+  warmArena(key);
   document.getElementById("stagePreview").src = stages[key].src;
   document.getElementById("stageName").textContent = stages[key].name;
   document.getElementById("stageDescription").textContent = stages[key].description;
@@ -701,6 +730,7 @@ function openStageSelection() {
   selectMusic("selection");
   clearHeld();
   showScreen(ui.stageScreen);
+  edition?.warmFighters([playerChoice,gameMode==="versus"?opponentChoice:null]);
   document.getElementById("stageFighter").textContent = stats[playerChoice].name + (gameMode === "versus" ? " VS " + stats[opponentChoice].name : " · TORNEO DE " + (roster.length-1) + ((roster.length-1)===1 ? " RIVAL" : " RIVALES"));
   chooseStage(stageChoice, false);
   ensureAudio();
@@ -772,6 +802,7 @@ function showTournamentTower(champion=false) {
   document.getElementById("towerAnnouncement").textContent=(champion?"CAMPEÓN DEL TORNEO: "+stats[playerChoice].name:
     (tower.final?"COMBATE FINAL. ":"PRÓXIMO COMBATE. ")+stats[playerChoice].name+" contra "+stats[campaign.opponents[campaign.index]].name)+". "+names.join(". ");
   showScreen(ui.towerScreen);
+  if(!champion)edition?.warmFighters([playerChoice,campaign.opponents[campaign.index]]);
   selectMusic("tower");
   drawTournamentTower();
 }
@@ -1443,7 +1474,7 @@ function updateFighter(f, dt) {
         f.queueTime = 0;
         if (canCancel) { stopFighterSound(f); f.action = "idle"; f.actionTime = 0; }
         if (queued === "jump") jump(f);
-        else attack(f, queued);
+        else attack(f, queued, null, f.queuedToken, f.queuedDown);
       }
     }
   }
@@ -1534,6 +1565,9 @@ function separateFighters() {
 }
 
 function queueAction(f, type) {
+  // Preserve what was pressed during recovery, even after the stick returns to neutral.
+  f.queuedToken=meleeToken(f,type);
+  f.queuedDown=!!fighterInput(f).down;
   f.queuedAction = type;
   f.queueTime = .18;
 }
@@ -1640,7 +1674,7 @@ function evade(f) {
   if(f.action==="block"){f.action="idle";f.actionTime=0;}
   return attack(f,["blotta","galante"].includes(f.kind)?"teleport":"roll");
 }
-function attack(f, type, chainStep=null, forcedToken=null) {
+function attack(f, type, chainStep=null, forcedToken=null, bufferedDown=null) {
   if(f?.safetyHold>0 || f?.concreteHold>0)return false;
   if (workCinematic) return false;
   if (state !== "playing" || !f || !["punch", "kick", "special", "teleport", "slam", "roll"].includes(type)) return false;
@@ -1658,7 +1692,7 @@ function attack(f, type, chainStep=null, forcedToken=null) {
   }
   if (type === "special" && f.kind === "facu" && f.mustacheAway) return false;
   const workFighter = ["angel", "primitivo", "peluche", "tren", "linares", "gabriel", "fernando", "german", "matias", "dario"].includes(f.kind);
-  const workSuper = workFighter && type === "special" && (humanFighter(f) ? fighterInput(f).down : f.power >= 100 && Math.random() < .55);
+  const workSuper = workFighter && type === "special" && (humanFighter(f) ? (bufferedDown ?? fighterInput(f).down) : f.power >= 100 && Math.random() < .55);
   const crash = f.kind === "jairo" && type === "special" && (humanFighter(f) ? fighterInput(f).down : f.power >= 45 && Math.random() < .45);
   const cost = type === "special" ? (workFighter ? workSuper ? 100 : 30 : crash ? 45 : 35) : type === "slam" ? 30 : 0;
   if (cost && (f.power < cost || f.specialCooldown > 0 || (!f.grounded && type !== "slam"))) {
@@ -2146,6 +2180,7 @@ function smokeBurst(x, y, count) {
 
 function addAfterimage(f) {
   afterimages.push({
+    trailPose:edition?.trailPose?.(f),
     kind: f.kind, mustacheAway: f.mustacheAway,
     pose: poseFor(f),
     x: f.x,
@@ -2247,6 +2282,11 @@ function updateCamera(dt) {
 
 function drawStage(image, parallaxX) {
   if (!image.complete || !image.naturalWidth) { ctx.fillStyle = workCinematic ? "#242424" : "#16263a"; ctx.fillRect(0, 0, 960, 540); paintStageLighting(ctx,VIEW_WIDTH); return; }
+  prepareStageRaster(image);
+  ctx.drawImage(workCinematic?stageRaster.graySurface:stageRaster.surface,-80-cameraX*.35+parallaxX,-5,VIEW_WIDTH+160,550);
+}
+
+function prepareStageRaster(image){
   const width=image.naturalWidth,height=image.naturalHeight || width*9/16;
   const drawWidth=VIEW_WIDTH+160,drawHeight=550;
   if(!stageRaster || stageRaster.image!==image || stageRaster.scale!==drawingScale || stageRaster.sourceWidth!==width || stageRaster.sourceHeight!==height) {
@@ -2262,23 +2302,28 @@ function drawStage(image, parallaxX) {
     // Prepare the gray arena once during presentation, never filter the live fight.
     const graySurface=document.createElement("canvas");
     graySurface.width=surface.width;graySurface.height=surface.height;
-    // Read once, then keep this frequently drawn surface eligible for GPU rendering.
     const grayPaint=graySurface.getContext("2d",{alpha:false});
     grayPaint.drawImage(surface,0,0);
-    // Canvas filters can be ignored by some mobile browsers. Bake neutral pixels instead.
-    const grayPixels=grayPaint.getImageData(0,0,graySurface.width,graySurface.height);
-    if(grayPixels?.data) {
-      const pixels=grayPixels.data;
-      for(let i=0;i<pixels.length;i+=4) {
-        const value=Math.round(pixels[i]*.2126+pixels[i+1]*.7152+pixels[i+2]*.0722);
-        pixels[i]=pixels[i+1]=pixels[i+2]=value;
+    // Desaturate on the canvas itself. Avoid a synchronous GPU readback on stage changes.
+    if(edition)grayPaint.globalCompositeOperation="saturation";
+    if(edition && grayPaint.globalCompositeOperation==="saturation"){
+      grayPaint.fillStyle="#000";
+      grayPaint.fillRect(0,0,graySurface.width,graySurface.height);
+      grayPaint.globalCompositeOperation="source-over";
+    }else{
+      const grayPixels=grayPaint.getImageData(0,0,graySurface.width,graySurface.height);
+      if(grayPixels?.data) {
+        const pixels=grayPixels.data;
+        for(let i=0;i<pixels.length;i+=4) {
+          const value=Math.round(pixels[i]*.2126+pixels[i+1]*.7152+pixels[i+2]*.0722);
+          pixels[i]=pixels[i+1]=pixels[i+2]=value;
+        }
+        grayPaint.putImageData(grayPixels,0,0);
       }
-      grayPaint.putImageData(grayPixels,0,0);
     }
     // Only the current arena is retained, including after a tournament stage change.
     stageRaster={image,scale:drawingScale,sourceWidth:width,sourceHeight:height,surface,graySurface};
   }
-  ctx.drawImage(workCinematic?stageRaster.graySurface:stageRaster.surface,-80-cameraX*.35+parallaxX,-5,drawWidth,drawHeight);
 }
 
 function paintStageLighting(paint,width) {
@@ -3168,7 +3213,10 @@ function updateHud() {
 }
 
 function setPauseUI(paused) {
-  if (paused) updatePauseGuide();
+  if (paused) {
+    updatePauseGuide();
+    document.getElementById("pauseGuide").scrollTop=0;
+  }
   ui.pauseBtn.textContent = paused ? "SEGUIR" : "PAUSA";
   ui.pauseBtn.classList.toggle("resume", paused);
   ui.pauseBtn.setAttribute("aria-label", paused ? "Reanudar juego" : "Pausar juego");
@@ -3189,7 +3237,7 @@ function togglePause(remote = false) {
     fighters.forEach(f => { f.queuedAction = null; });
     setPauseUI(true);
     ui.announcement.classList.remove("show");
-    document.getElementById("resumeBtn").focus?.();
+    document.getElementById("resumeBtn").focus?.({preventScroll:true});
   } else if (state === "paused") {
     state = pauseFrom;
     syncCombatSounds();
@@ -4605,7 +4653,7 @@ function spawnConcrete(owner) {
   const direction=owner.facing,x=owner.x+direction*58,y=owner.y-122;
   const sound=owner.attackSound||startCombatSound('concrete');owner.attackSound=null;
   projectiles.push({owner,style:'concrete',sound,direction,x,y,prevX:x,prevY:y,originX:owner.x,
-    vx:direction*640,vy:-90,age:0,life:1.4,radius:27,damage:powerDamage(owner),contactDone:false,impactAge:0});
+    vx:direction*640,vy:-90,age:0,life:edition?1.65:1.4,radius:27,damage:powerDamage(owner),contactDone:false,impactAge:0});
 }
 
 // Electrical projectiles sweep their traveled segment: fast bolts cannot tunnel through a rival.
@@ -5177,7 +5225,7 @@ function spawnCigarettes(owner) {
   const x=owner.x+owner.facing*45,y=owner.y-118;
   const sound=owner.attackSound||startCombatSound('cigarettes');owner.attackSound=null;
   projectiles.push({owner,style:'cigarettes',sound,x,y,prevX:x,prevY:y,prevSpin:0,spin:0,
-    originX:owner.x,direction:owner.facing,age:0,life:1.08,trail:[],
+    originX:owner.x,direction:owner.facing,age:0,life:edition?1.26:1.08,trail:[],
     cigarettes:[-8,0,8].map((offset,i)=>({delay:i*.13,x,prevX:x,y:y+offset,done:false,doneAt:0,impact:false,trail:[]}))});
 }
 function updateCigarettes(p,dt) {
@@ -5393,7 +5441,7 @@ function spawnResidues(owner) {
   const motes=Array.from({length:52},(_,i)=>({delay:i*.6/51,size:2+Math.random()*3,
     offsetY:(Math.random()-.5)*56,phase:Math.random()*Math.PI*2,tone:Math.floor(Math.random()*4),angle:0,spin:0}));
   projectiles.push({owner,style:'residues',variant,sound,direction,originX:owner.x,x,y,prevX:x,prevY:y,
-    vx:direction*720,age:0,prevAge:0,life:1.5,radius:14,damage:powerDamage(owner),items,motes,contactDone:false,impactAge:0});
+    vx:direction*720,age:0,prevAge:0,life:edition?1.68:1.5,radius:14,damage:powerDamage(owner),items,motes,contactDone:false,impactAge:0});
 }
 function residueItemFrame(p,item,age=p.age) {
   const flight=age-item.delay;if(flight<0)return null;
@@ -5416,7 +5464,7 @@ function updateResidues(p,dt) {
       const previous=Math.min(stats[p.owner.kind].powerRange,52+Math.abs(p.vx)*p.prevAge);
       const x=p.originX+p.direction*front,prevX=p.originX+p.direction*previous;
       const box={left:Math.min(prevX,x)-14,right:Math.max(prevX,x)+14,top:p.y-20,bottom:p.y+20};
-      if(p.age<= (range-52)/Math.abs(p.vx) && overlaps(box,hurtBox(target))) {
+      if(p.prevAge<= (range-52)/Math.abs(p.vx) && overlaps(box,hurtBox(target))) {
         p.contactDone=true;p.stopDistance=front;
         const struck=hit(target,p.damage,p.direction*230,-75,p.owner,{sourceX:p.originX,direction:p.direction,projectile:true,x,y:p.y});
         if(struck)startCombatSound('residuesImpact');

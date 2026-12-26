@@ -87,6 +87,11 @@ window.rinconArena = (() => {
   // Foot and pelvis anchors for each pose. Keep the supporting leg planted on extension.
   const anchors=[.50,.386,.26,.53,.406,.265,.49,.50,.5,.50,.5,.5,.48,.35,.24,.5];
   const heights=[1,1,.975,1,1,.61,1,1,.70,1,.72,.53,1.09,.80,.95,1.025];
+  // Freeze the pose and contact distance at emission. A trail must not depend
+  // on what either fighter (including a same-character opponent) does later.
+  function trailPose(f){
+    return {pose:poseOf(f,{pose:poseFor(f)}),reach:f.moveSpec?.reach,grounded:f.grounded};
+  }
   function sample(frame,actor,ghost) {
     const kind=frame.kind, image=images[kind];
     if(!image?.naturalWidth)return;
@@ -98,14 +103,16 @@ window.rinconArena = (() => {
       const actorIntro=greeting(f,kind,guardHeight,q);
       if(actorIntro)return actorIntro;
     }
-    const pose=(state==='intro'||state==='paused' && pauseFrom==='intro')?0:ghost && frame.pose>=0 && frame.pose<=14 ? frame.pose:poseOf(f,frame);
+    const trail=ghost && frame.trailPose;
+    const pose=trail?trail.pose:(state==='intro'||state==='paused' && pauseFrom==='intro')?0:ghost && frame.pose>=0 && frame.pose<=14 ? frame.pose:poseOf(f,frame);
     const tile=frames[kind][pose];
     const height=guardHeight*heights[pose];
     const width=height*tile[2]/tile[3];
     // Match limb extension to the unchanged collision reach, including short-range fighters.
     let offset=-width*anchors[pose];
-    if(!ghost && [1,2,5,13,14].includes(pose) && f.moveSpec?.reach) {
-      const reach=f.moveSpec.reach*FIGHTER_SCALE;
+    const reachUnits=ghost?trail?.reach:f.moveSpec?.reach;
+    if(reachUnits && [1,2,5,13,14].includes(pose)) {
+      const reach=reachUnits*FIGHTER_SCALE;
       const front=reach+Math.min(12,reach*.12);
       offset=Math.max(-width*.58,Math.min(-width*.22,front-width));
     }
@@ -133,7 +140,8 @@ window.rinconArena = (() => {
       if(!a)continue;
       const lift=Math.max(0,FLOOR-frame.y),m=frame.motion;
       ctx.save();
-      ctx.translate(frame.x+m.dx+(a.dx||0),FLOOR);
+      const rolling=f.action==="roll" && a.pose===11;
+      ctx.translate(frame.x+(rolling?0:m.dx)+(a.dx||0),FLOOR);
       ctx.imageSmoothingEnabled=true;
       if(stageChoice!=='generadores' && lift<48 && a.pose!==11){
         ctx.save();ctx.scale(frame.facing,-.82);if(a.tilt)ctx.rotate(a.tilt*frame.facing);ctx.globalAlpha=.14*(1-lift/48);
@@ -141,7 +149,9 @@ window.rinconArena = (() => {
         ctx.restore();
       }
       ctx.transform(frame.facing,0,stageChoice==='generadores'?-.48:.39,.16,0,0);
-      if(a.tilt)ctx.rotate(a.tilt*frame.facing);
+      if(rolling){
+        ctx.translate(0,-a.height/2);ctx.rotate(actionProgress(f)*Math.PI*2*f.rollDirection*frame.facing);ctx.translate(0,a.height/2);
+      }else if(a.tilt)ctx.rotate(a.tilt*frame.facing);
       ctx.globalAlpha=.38*(1-lift/330);
       ctx.drawImage(silhouette(a),a.offset,-a.height-lift,a.width,a.height);
       ctx.restore();
@@ -156,14 +166,15 @@ window.rinconArena = (() => {
     ctx.globalAlpha*=alpha;
     if(ghost)ctx.globalCompositeOperation='screen';
     if(frame.concrete)ctx.filter='grayscale(1) contrast(.65) brightness(1.4)';
-    if(pose===11 && f.action==='roll'){
+    if(!ghost && pose===11 && f.action==='roll'){
       const angle=actionProgress(f)*Math.PI*2*(f.rollDirection||frame.facing);
       const radius=Math.hypot(Math.sin(angle)*width/2,Math.cos(angle)*height/2);
       ctx.translate(frame.x,frame.y-radius);
       ctx.rotate(angle);ctx.scale(frame.facing,1);ctx.translate(0,height/2);
     }else{
       const low=pose===8||pose===5;
-      const dy=low?0:f.grounded && !f.knockdown && pose!==12?Math.max(-1,m.dy):m.dy;
+      const planted=ghost?frame.trailPose?.grounded:f.grounded&&!f.knockdown;
+      const dy=low?0:planted && pose!==12?Math.max(-1,m.dy):m.dy;
       ctx.translate(frame.x+m.dx+(a.dx||0),frame.y+dy);
       ctx.rotate(m.rotation+(a.tilt||0));
       ctx.scale(frame.facing*m.scaleX,low?1:m.scaleY);
@@ -506,5 +517,13 @@ window.rinconArena = (() => {
       else paint();
     });
   }
-  return {draw,scene,shadows,camera,zoom,createPainter,icons};
+  function warmFighters(kinds){
+    const names=new Set(['crowd']);
+    for(const k of kinds)if(images[k]){
+      names.add(k);
+      names.add(lookup[k][0]);
+    }
+    for(const name of names)images[name].decode?.().catch(()=>{});
+  }
+  return {draw,scene,shadows,camera,zoom,createPainter,icons,trailPose,warmFighters};
 })();
