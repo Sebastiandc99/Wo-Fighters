@@ -63,13 +63,6 @@ write('altPrimitivo',mix(1.0,(0,.45,strain),*[(i/7,.75+.05*i,squeeze(120+12*i)) 
 bubbles=[(.30+i*.075+rng.uniform(0,.03),.42-i*.03,fade(sweep(.06,rng.uniform(170,280),rng.uniform(430,720)),.008,.03)) for i in range(8)]
 write('altPeluche',mix(1.0,(0,.75,clip('wo-concrete-v1.mp3',0,.6,.85)),(.05,1,thump(.3,140,45,11)),(.05,.7,noise(.28,250,2600)*np.exp(-seconds(.28)*13)),*bubbles))
 write('altPelucheHit',mix(.42,(0,1,thump(.22,180,60,14)),(0,.7,noise(.3,300,2200)*np.exp(-seconds(.3)*15)),(.13,.55,fade(sweep(.1,190,520),.01,.05)),(.23,.4,fade(sweep(.09,240,640),.01,.05))))
-# Tren: an electric rush with a train horn that drops as it goes past.
-t=seconds(.62);bend=1-.10*np.clip((t-.25)/.3,0,1)
-horn=sum(np.tanh(2*np.sin(2*np.pi*np.cumsum(f*bend)/RATE)) for f in (311,370,466,554))/4
-write('altTren',mix(.95,(0,.75,clip('wo-voltaic-v1.mp3',0,.8,1.1)),(0,.8,whoosh(.6,180,2600,.35)),(.02,.62,fade(horn,.03,.22))))
-# Linares: the discharge hits the ground and crackles outwards.
-crackle=noise(.75,1400,9000)*(rng.random(int(.75*RATE)//160+1).repeat(160)[:int(.75*RATE)]>.55)*np.exp(-seconds(.75)*4)
-write('altLinares',mix(1.0,(0,1,thump(.5,110,34,7)),(0,.85,clip('poder-rayo.mp3',.035,.95)),(.04,.5,crackle)))
 # Gabriel: a stopwatch arms the stance; the answer is a ruler crack and a stamp.
 tick=lambda f:ring(.07,[f,f*1.51,f*2.4],55)
 write('altGabriel',mix(.56,(0,.6,whoosh(.2,900,5000,.4)),*[(.06+i*.12,.9,tick(2100 if i%2 else 2600)) for i in range(4)],(0,.35,fade(sweep(.5,180,420),.05,.12))))

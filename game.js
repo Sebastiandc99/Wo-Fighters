@@ -477,11 +477,14 @@ const COMBAT_AUDIO = {
   bodyFall: {src:"assets/wo-bodyThud-v2.wav",volume:1.15,start:0,loop:false},
   critical: {src: "assets/jairo-critical-v1.mp3", volume: .8, start: 0, end: .95, loop: false},
   // Second powers of the 3D edition (scripts/build-alt-audio.py).
-  ...Object.fromEntries(["altAngel","altPrimitivo","altPeluche","altPelucheHit","altTren","altLinares","altGabriel","altGabrielHit","altFernando","altGerman","altGermanBack","altMatias","altDario","altDarioHit","radioCall"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="radioCall"?.5:["altAngel","altGerman","altGermanBack","altFernando"].includes(name)?1.2:.9,start:0,loop:false}])),
+  ...Object.fromEntries(["altAngel","altPrimitivo","altPeluche","altPelucheHit","altGabriel","altGabrielHit","altFernando","altGerman","altGermanBack","altMatias","altDario","altDarioHit","radioCall"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="radioCall"?.5:["altAngel","altGerman","altGermanBack","altFernando"].includes(name)?1.2:.9,start:0,loop:false}])),
   // Explosions of the special powers (scripts/build-super-audio.py).
-  ...Object.fromEntries(["superCharge","superFire","superThunder","superCrush","superTech","superToxic","powerHit","arcShot","arcBody","arcStorm"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="powerHit"?.6:name==="superCharge"?.85:1,start:0,loop:false}])),
+  ...Object.fromEntries(["superCharge","superFire","superCrush","superTech","superToxic","powerHit"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="powerHit"?.6:name==="superCharge"?.85:1,start:0,loop:false}])),
   // Finishing stage and fatalities (scripts/build-fatality-audio.py).
   ...Object.fromEntries(["finishHush","finishHim","fatalStart","fatalTitle","goreSplat","goreCrush","goreSlice","gorePeel","goreBones","goreCrunch","beastRoar","beastBurp","propeller"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:["finishHim","fatalTitle"].includes(name)?1.1:.85,start:0,loop:false}])),
+  // Announcer and gong (scripts/build-announcer-audio.py).
+  terminalo: {src:"assets/wo-terminalo-v1.mp3",volume:1.35,start:0,loop:false},
+  versusGong: {src:"assets/wo-versusGong-v1.mp3",volume:1,start:0,loop:false},
   crash: {src: "assets/jairo-crash-v1.mp3", volume: .8, start: 0, end: 1.8, loop: false},
   water: {src: "assets/paula-water-v2.mp3", volume: .85, start: 0, end: 2.5, loop: false},
   dog: {src: "assets/padrino-bark-v1.wav", volume: 1.15, start: 0, end: .58},
@@ -495,6 +498,10 @@ const COMBAT_AUDIO = {
   meat: { src: "assets/poder-sergio-carne.mp3", volume: 1.35, start: 0 },
   flowers: { src: "assets/flores-tunki.mp3", volume: 1.35, start: .025, end: 2.42 }
 };
+// Real recordings of lightning and arcs for the 3D edition (scripts/build-lightning-audio.py).
+if(edition)for(const [name,file,volume] of [["cable","cableBolt-v1",.62],["voltaic","voltaicBolt-v1",.72],["voltaicImpact","boltHit-v1",1.05],["arcShot","arcShot-v2",1.25],["arcWhip","arcWhip-v1",1.15],["arcBody","arcBody-v2",1],["arcStorm","arcStorm-v2",1],
+  ["superThunder","superThunder-v2",1.25],["stormSuper","stormSuper-v2",1],["transformerSuper","transformerSuper-v2",1],["altTren","altTren-v2",1.05],["altLinares","altLinares-v2",1.05],["boltDash","boltDash-v1",1.05],["boltLand","boltLand-v1",.8]])
+  COMBAT_AUDIO[name]={src:"assets/wo-"+file+".mp3",volume,start:0,loop:false};
 // Each attack/projectile owns its own voice; removing one never stops another.
 const combatSounds = new Set();
 const EXTRA_AUDIO = {
@@ -1060,6 +1067,7 @@ function startGame(choice, opponentKind = null, keepCampaign = false) {
   selectMusic();
   startRound();
   vsTime = edition ? versusCard.LENGTH : 0;
+  if (edition) startCombatSound("versusGong");
 }
 
 function startRound() {
@@ -1175,6 +1183,7 @@ function update(dt) {
     if (announcementTime <= 0) ui.announcement.classList.remove("show");
   }
   if (state === "intro") {
+    if (edition) advanceCombatSounds(dt); // the gong rings on over the presentation
     if (vsTime > 0) { vsTime = Math.max(0, vsTime - dt); return; }
     const timing = ROUND_AUDIO[match.round].timing;
     const before = introElapsed;
@@ -1561,7 +1570,7 @@ function updateFighter(f, dt) {
       f.trenEvadeArrived = true;
       burst(f.x, f.y - 105, "#b1f3ff", 13);
       addEffect("ring", f.x, f.y - 105, "#d8fbff", 42, .22);
-      sfx("electricEvadeLand");
+      if(edition)startCombatSound("boltLand");else sfx("electricEvadeLand");
     }
     if (f.action === "special" && elapsed >= f.moveSpec.startup && !f.specialSpawned) {
       f.specialSpawned = true;
@@ -1915,7 +1924,7 @@ function attack(f, type, chainStep=null, forcedToken=null, bufferedDown=null) {
       f.trenEvadeArrived = false;
       burst(f.x, f.y - 105, "#89e9ff", 12);
       addEffect("ring", f.x, f.y - 105, "#9feeff", 38, .22);
-      sfx("electricEvade");
+      if(edition)startCombatSound("boltDash");else sfx("electricEvade");
     }
   } else if (type === "slam") {
     f.slamLaunched = f.slamDiving = f.slamLanded = false;
@@ -3622,7 +3631,7 @@ const FIGHT_AUDIO = {
 };
 const ALT_AUDIO = {
   angel:["altAngel","beamImpact"],primitivo:["altPrimitivo"],peluche:["altPeluche","altPelucheHit"],
-  tren:["altTren","voltaicImpact"],linares:["altLinares","voltaicImpact"],gabriel:["altGabriel","altGabrielHit"],
+  tren:["altTren","boltDash","boltLand","voltaicImpact"],linares:["altLinares","voltaicImpact"],gabriel:["altGabriel","altGabrielHit"],
   fernando:["altFernando","emberImpact"],german:["altGerman","altGermanBack","forkliftImpact"],matias:["altMatias","lizardBite"],
   dario:["altDario","radioCall","altDarioHit"]
 };
@@ -3869,7 +3878,7 @@ function suspendCombatSounds(includeTails = true) {
 function syncCombatSounds() {
   if (hitStop > 0 || muted || !audioCtx || audioCtx.state !== "running") return;
   for (const voice of combatSounds) {
-    if(state !== "playing" && !(["bodyFall","fireScream","superFire","superThunder","superCrush","superTech","superToxic","arcBody","fatalTitle","goreBones","goreSplat"].includes(voice.name) && ["roundOver", "finished"].includes(state)))continue;
+    if(state !== "playing" && !(["bodyFall","fireScream","superFire","superThunder","superCrush","superTech","superToxic","arcBody","fatalTitle","goreBones","goreSplat"].includes(voice.name) && ["roundOver", "finished"].includes(state)) && !(voice.name==="versusGong" && state==="intro"))continue;
     const cue = COMBAT_AUDIO[voice.name];
     if (voice.source || !cue.buffer) continue;
     if (cue.loop === false && voice.elapsed >= Math.min(cue.end ?? cue.buffer.duration,cue.buffer.duration)-cue.start) continue;
@@ -3909,6 +3918,7 @@ function loadRoundVoice(round = match.round) {
 }
 
 function selectMusic(usage = "fight") {
+  if (edition && usage === "selection") { ensureAudio(); loadCombatAudio("versusGong"); }
   if (["title", "selection"].includes(usage) && musicTrack?.usage === usage) { ensureAudio(); syncMusic(); return; }
   stopMusic();
   musicTrack = usage === "title" ? EXTRA_AUDIO.title : usage === "selection" ? EXTRA_AUDIO.selection : usage === "tower" ? EXTRA_AUDIO.tower : EXTRA_AUDIO.music[Math.floor(Math.random() * EXTRA_AUDIO.music.length)];
@@ -5328,7 +5338,7 @@ function drawConcreteCinematic(c) {
 // Linares keeps the cable anchored to his hand; only its electrified tip collides.
 function spawnCable(owner) {
   const x=owner.x+owner.facing*48,y=owner.y-118;
-  const sound=owner.attackSound||startCombatSound('cable');owner.attackSound=null;if(edition)startCombatSound("arcShot");
+  const sound=owner.attackSound||startCombatSound('cable');owner.attackSound=null;if(edition)startCombatSound("arcWhip");
   projectiles.push({owner,style:'cable',sound,direction:owner.facing,x,y,prevX:x,prevY:y,
     originX:owner.x,age:0,life:.70,radius:14,damage:powerDamage(owner),contactDone:false,impactAge:0});
 }
@@ -6366,7 +6376,6 @@ function launchAlt(f) {
     for(const p of projectiles)if(p.style==="alt"&&p.alt==="peluche"&&p.owner===f)p.life=Math.min(p.life,.2);
     add({x:Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,f.x+d*185)),life:5.2});startCombatSound("altPeluche");
   }
-  if(["tren","linares"].includes(f.kind))startCombatSound("arcShot");
   if(f.kind==="tren"){add({life:.34});f.invuln=Math.max(f.invuln,.08);startCombatSound("altTren");}
   if(f.kind==="linares"){add({life:.52});startCombatSound("altLinares");screenShake=Math.max(screenShake,6);}
   if(f.kind==="fernando"){add({life:3.6});smokeBurst(f.x,FLOOR-80,26);startCombatSound("altFernando");}
@@ -6594,7 +6603,7 @@ function updateFinisher(dt) {
   if(s.phase==="wait"){
     o.facing=Math.sign(t.x-o.x)||o.facing;
     if(humanFighter(o)&&fighterInput(o).down)s.downAt=s.age;
-    if(s.age>=fatality.SLAM&&s.age-dt<fatality.SLAM){startCombatSound("finishHim");screenShake=16;}
+    if(s.age>=fatality.SLAM&&s.age-dt<fatality.SLAM){startCombatSound("finishHim").duck=.7;startCombatSound("terminalo");screenShake=16;}
     if(s.queued&&s.age>=fatality.OPEN)performFinisher(true);
     else if(s.age>=s.cpuAt&&t.grounded)performFinisher(Math.random()<.5);
     else if(s.age>=fatality.WAIT){s.phase="skip";}

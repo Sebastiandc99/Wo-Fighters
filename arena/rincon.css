@@ -70,9 +70,8 @@
 #arcade .desktop-help,#arcade .round-label{transition:opacity .45s}
 #arcade .clean .desktop-help,#arcade .clean .round-label,#arcade .cinematic .round-label,#arcade .cinematic .desktop-help{opacity:0}
 #arcade .versus-card .hud,#arcade .versus-card .round-label,#arcade .versus-card .desktop-help,#arcade .versus-card .campaign-status,#arcade .versus-card .touch-controls,#arcade .versus-card .corner-btn{visibility:hidden}
-#arcade .hud,#arcade .campaign-status,#arcade .touch-btn,#arcade .joystick{transition:opacity .35s}
-#arcade .finishing .hud,#arcade .finishing .campaign-status{opacity:0}
-#arcade .finishing .touch-btn,#arcade .finishing .joystick{opacity:.16}
+#arcade .touch-btn,#arcade .joystick{transition:opacity .35s}
+#arcade .finishing .touch-btn,#arcade .finishing .joystick{opacity:.3}
 #arcade .choose-1 .p1-controls .joystick,#arcade .choose-2 .p2-controls .joystick{opacity:1;box-shadow:0 .5cqw 1.6cqw .2cqw #ff3a2a}
 #arcade .choose-1 .p1-controls .touch-btn.special,#arcade .choose-2 .p2-controls .touch-btn.special{opacity:1;box-shadow:0 0 1.6cqw .5cqw #ff3a2a}
 #arcade .touch-btn.cooling{opacity:.45}

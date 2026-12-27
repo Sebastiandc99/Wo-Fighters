@@ -40,10 +40,10 @@ de `edition`, y en `arena/rincon.js`; las pruebas están en `tests/arcade.test.c
 - La CPU del torneo reacciona en 170 ms o más y cubre 74% como máximo.
 - Los súper poderes abren con el retrato del personaje, mueven la cámara y cierran con una explosión (`arena/supers.js`).
 - El hormigón de Peluche hace resbalar al rival hasta él y lo deja abierto a un gancho.
-- Los sonidos nuevos salen de `scripts/build-alt-audio.py` y `scripts/build-super-audio.py`.
+- Los sonidos nuevos salen de `scripts/build-alt-audio.py` y `scripts/build-super-audio.py`. Los eléctricos (poderes, súper y desplazamiento de Tren, y los de Linares) se arman con grabaciones reales de rayos en `scripts/build-lightning-audio.py`; la voz y el gong de la pantalla de VS, en `scripts/build-announcer-audio.py`. Origen y licencias: `scripts/rayos/CREDITOS.md` y `scripts/voz/CREDITOS.md`.
 - Balance de la edición 3D: la cadena de Germán hace 8 de daño base e inmoviliza 2 s; el cable de Linares hace 28.
 - Los rayos se dibujan en `arena/electric.js`: arcos fractales con profundidad.
-- El K.O. que decide la pelea, también con un súper, abre la etapa «¡TERMINALO!»: el golpe se congela, el escenario queda a oscuras, cae el cartel y recién entonces aparecen las dos opciones, con seis segundos y medio para elegir. Antes de que aparezcan los botones no hacen nada (la fatality pedida con el cartel en pantalla queda anotada). La CPU hace una fatality la mitad de las veces.
+- El K.O. que decide la pelea, también con un súper, abre la etapa «¡TERMINALO!»: el golpe se congela, el fondo se oscurece un poco, cae el cartel con la voz «Terminalo» y recién entonces aparecen las dos opciones, con seis segundos y medio para elegir. Antes de que aparezcan los botones no hacen nada (la fatality pedida con el cartel en pantalla queda anotada). La CPU hace una fatality la mitad de las veces.
 - Las diez fatalities están en `arena/fatality.js` y sus sonidos en `scripts/build-fatality-audio.py`. La sangre se apaga desde la pausa (SANGRE: NO) y queda guardada. Las caras nunca se alteran.
 - Agacharse no esquiva los poderes: hay que cubrirse. Agachado y cubierto se bloquean todos los que se pueden bloquear.
 - La pantalla de VS (`arena/versus.js`) usa recortes de los retratos originales, hechos con `scripts/build-versus-art.py`, sobre el escenario elegido.

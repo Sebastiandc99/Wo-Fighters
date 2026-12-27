@@ -277,3 +277,17 @@ test("the travel case is not a bus: it hits going out and coming back, and guard
   const g=arena("dario","angel",360,900);g.run('held.right=true;attack(player,"special");held.right=false');g.tick(1.6);
   assert.equal(g.run("cpu.health"),100);assert.equal(g.run("projectiles.length"),0,"caught when it misses");
 });
+test("electric powers use the recorded lightning and Tren sounds like a bolt when he dashes away",()=>{
+  const fs=require("node:fs"),path=require("node:path"),listen='var heard=[];const start=startCombatSound;startCombatSound=(name,at)=>{heard.push(name);return start(name,at)};';
+  for(const cue of ["cable","voltaic","voltaicImpact","arcShot","arcWhip","arcBody","arcStorm","superThunder","stormSuper","transformerSuper","altTren","altLinares","boltDash","boltLand","terminalo","versusGong"])
+    assert.ok(fs.existsSync(path.join(__dirname,"..",arena().run(`COMBAT_AUDIO.${cue}.src`))),cue);
+  const g=arena("tren","angel",400,700);g.run(listen+'attack(player,"roll")');g.tick(.8);
+  const heard=[...g.run("heard")];assert.ok(heard.includes("boltDash")&&heard.includes("boltLand"),String(heard));
+  for(const [kind,cue] of [["tren","arcShot"],["linares","arcWhip"]]){const p=arena(kind,"angel",400,700);p.run(listen+'attack(player,"special")');p.tick(.5);assert.ok([...p.run("heard")].includes(cue),kind);}
+});
+test("the versus card opens with the gong and the order to finish is spoken",()=>{
+  const listen='var heard=[];const start=startCombatSound;startCombatSound=(name,at)=>{heard.push(name);return start(name,at)};';
+  const g=arena("angel","tren",400,470);g.run(listen+'startGame("angel","tren")');assert.deepEqual([...g.run("heard")],["versusGong"]);
+  g.run('vsTime=0;state="playing";player.x=400;cpu.x=470;match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(1.2);
+  assert.ok(!g.run("heard").includes("terminalo"));g.tick(1);assert.equal(g.run('heard.filter(n=>n==="terminalo").length'),1);
+});
