@@ -15,6 +15,9 @@ window.rinconArena = (() => {
     image.src = 'arena/' + name + suffix + '.webp';
   }
 
+  // Darío holding the radio to his mouth (scripts/build-radio-pose.py).
+  const radioPose=new Image();radioPose.decoding='async';radioPose.src='arena/dario-radio.webp';
+
   // Camera at z=-760. At z=0 a world unit is a pixel, as in the combat engine.
   const focal = 760, horizon = 246;
   function project(x, y, z) {
@@ -168,6 +171,10 @@ window.rinconArena = (() => {
       }
     }
     const trail=ghost && frame.trailPose;
+    if(!ghost && kind==='dario' && radioPose.naturalWidth && f.action==='special' && f.specialStyle==='personnelBus' && !workCinematic && f.actionTime>.10 && f.actionDuration-f.actionTime>.04){
+      const height=guardHeight,width=height*radioPose.naturalWidth/radioPose.naturalHeight;
+      return {f,pose:50,image:radioPose,tile:[0,0,radioPose.naturalWidth,radioPose.naturalHeight],height,width,offset:-width*anchors[0]};
+    }
     const pose=trail?trail.pose:(state==='intro'||state==='paused' && pauseFrom==='intro')?0:ghost && frame.pose>=0 && frame.pose<=14 ? frame.pose:poseOf(f,frame);
     const tile=frames[kind][pose];
     const height=guardHeight*heights[pose];

@@ -212,6 +212,7 @@ const stats = {
 // Reference strong hit 10 maps to the existing 5-point uppercut; bars stay normalized.
 // 3D arena balance: a power that also holds the rival hurts less, and the cable,
 // which has no extra effect, hurts more than the rest.
+const RADIO_CALL = .46;
 const SAFETY_HOLD = edition ? 2 : 3;
 if (edition) { stats.german.powerDamage = 8; stats.linares.powerDamage = 28; }
 const powerDamage = f => ["angel","primitivo","peluche","tren","linares","gabriel","fernando","german","matias","dario"].includes(f.kind) ? stats[f.kind].powerDamage : stats[f.kind].powerDamage * .5;
@@ -303,7 +304,7 @@ const ALT_POWERS = {
   fernando:{name:"Cortina de humo",hint:"Oculta y borra proyectiles",damage:9,startup:.16,recovery:.34},
   german:{name:"Cartel STOP",hint:"Devuelve proyectiles",damage:14,startup:.08,recovery:.52},
   matias:{name:"Lagartija rastreadora",hint:"Camina por el suelo",damage:15,startup:.20,recovery:.38},
-  dario:{name:"Frenada corta",hint:"El micro embiste de cerca",damage:19,startup:.20,recovery:.50}
+  dario:{name:"Exceso de equipaje",hint:"La valija va y vuelve: pega dos veces",damage:20,startup:.20,recovery:.42}
 };
 // Forward + punch. It opens the same routes as a punch, so combos stay intact.
 const SIGNATURES = {
@@ -476,7 +477,7 @@ const COMBAT_AUDIO = {
   bodyFall: {src:"assets/wo-bodyThud-v2.wav",volume:1.15,start:0,loop:false},
   critical: {src: "assets/jairo-critical-v1.mp3", volume: .8, start: 0, end: .95, loop: false},
   // Second powers of the 3D edition (scripts/build-alt-audio.py).
-  ...Object.fromEntries(["altAngel","altPrimitivo","altPeluche","altPelucheHit","altTren","altLinares","altGabriel","altGabrielHit","altFernando","altGerman","altGermanBack","altMatias","altDario"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:["altAngel","altGerman","altGermanBack","altFernando"].includes(name)?1.2:.9,start:0,loop:false}])),
+  ...Object.fromEntries(["altAngel","altPrimitivo","altPeluche","altPelucheHit","altTren","altLinares","altGabriel","altGabrielHit","altFernando","altGerman","altGermanBack","altMatias","altDario","altDarioHit","radioCall"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="radioCall"?.5:["altAngel","altGerman","altGermanBack","altFernando"].includes(name)?1.2:.9,start:0,loop:false}])),
   // Explosions of the special powers (scripts/build-super-audio.py).
   ...Object.fromEntries(["superCharge","superFire","superThunder","superCrush","superTech","superToxic","powerHit","arcShot","arcBody","arcStorm"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="powerHit"?.6:name==="superCharge"?.85:1,start:0,loop:false}])),
   // Finishing stage and fatalities (scripts/build-fatality-audio.py).
@@ -1856,7 +1857,7 @@ function attack(f, type, chainStep=null, forcedToken=null, bufferedDown=null) {
   const wantsForward = f.bufferForward ?? (humanFighter(f) && fighterInput(f) ? forwardHeld(f) : false);
   f.bufferForward = undefined;
   const alt = arcadeFighter(f) && type === "special" && !workSuper && (humanFighter(f) ? wantsForward
-    : !!f.forceAlt || !["angel","primitivo","gabriel","fernando","dario","german"].includes(f.kind) && Math.random() < .35);
+    : !!f.forceAlt || !["angel","primitivo","gabriel","fernando","german"].includes(f.kind) && Math.random() < .35);
   const signature = arcadeFighter(f) && type === "punch" && token === "F" && !chainStep && f.grounded;
   const crash = f.kind === "jairo" && type === "special" && (humanFighter(f) ? fighterInput(f).down : f.power >= 45 && Math.random() < .45);
   const cost = type === "special" ? (workFighter ? workSuper ? 100 : 30 : crash ? 45 : 35) : type === "slam" ? 30 : 0;
@@ -1873,6 +1874,8 @@ function attack(f, type, chainStep=null, forcedToken=null, bufferedDown=null) {
   f.moveSpec = ["jairo","gabriel"].includes(f.kind) && type === "special" ? {...MOVES.special, startup:crash?.32:.22, active:.05, recovery:crash?.62:.42} : f.kind === "paula" && type === "special" ? {...MOVES.special, startup:.24, active:.06, recovery:.70} : MOVES[f.kickStyle || (low && type === "kick" ? "lowKick" : type)];
   if(f.kind==="fernando" && type==="special")f.moveSpec={...MOVES.special,startup:.14,active:.05,recovery:.60};
   f.moveSpec = timedMove(f, signature ? SIGNATURES[f.kind] : f.moveSpec, ["roll","teleport"].includes(type), type);
+  // Darío asks for the bus over the radio before it comes in.
+  if(edition&&f.kind==="dario"&&type==="special"&&!alt&&!workSuper)f.moveSpec={...f.moveSpec,startup:RADIO_CALL};
   if(alt)f.moveSpec={startup:ALT_POWERS[f.kind].startup,active:.05,recovery:ALT_POWERS[f.kind].recovery};
   f.armorUsed=false;
   if(chainStep){
@@ -1926,7 +1929,7 @@ function attack(f, type, chainStep=null, forcedToken=null, bufferedDown=null) {
   } else if (type === "special") {
     f.specialSpawned = false;
     f.specialStyle = alt ? "alt" : f.kind === "dario" ? "personnelBus" : f.kind === "matias" ? "residues" : f.kind === "german" ? "safetyChain" : f.kind === "fernando" ? "cigarettes" : f.kind === "gabriel" ? "critical" : f.kind === "linares" ? "cable" : f.kind === "tren" ? "voltaic" : f.kind === "peluche" ? "concrete" : f.kind === "angel" ? "beam" : f.kind === "primitivo" ? "forklift" : f.kind === "jairo" ? (crash ? "crash" : "critical") : f.kind === "paula" ? "water" : f.kind === "padrino" ? "dog" : f.kind === "galante" ? "whip" : f.kind === "flor" ? "hockey" : f.kind === "facu" ? "boomerang" : f.kind === "sergio" ? (f.projectileToggle++ % 2 ? "bottle" : "meat") : f.kind === "tunki" ? "flowers" : f.kind === "marechal" ? "lightning" : "ki";
-    if (COMBAT_AUDIO[f.specialStyle]) f.attackSound = startCombatSound(f.specialStyle);
+    if (COMBAT_AUDIO[f.specialStyle]) f.attackSound = startCombatSound(edition && f.specialStyle === "personnelBus" ? "radioCall" : f.specialStyle);
     if (alt) f.attackSound = startCombatSound(f.kind === "gabriel" ? "altGabriel" : "meleeSwing");
     if (alt && f.kind === "gabriel") f.counterTime = .56;
     f.vx = 0;
@@ -2628,12 +2631,17 @@ function draw() {
   drawShadow(cpu);
   afterimages.forEach(drawAfterimage);
   if(grapple){drawFighter(grapple.target);drawFighter(grapple.owner);} // the arms close over the rival
+  else if(edition&&projectiles.some(p=>p.style==="personnelBus")){ // the bus passes between Darío and his rival
+    const bus=projectiles.find(p=>p.style==="personnelBus");
+    drawFighter(rivalOf(bus.owner));projectiles.forEach(p=>{if(p.style==="personnelBus")drawPersonnelBus(p);});drawFighter(bus.owner);
+  }
   else if(player.x<=cpu.x){drawFighter(player);drawFighter(cpu);}else{drawFighter(cpu);drawFighter(player);}
   if(edition)drawFinisher(true);
-  projectiles.forEach(p => { if(p.style==="alt"){if(!["peluche","linares"].includes(p.alt))drawAlt(p);return;} drawProjectileTrail(p); drawProjectile(p); });
+  projectiles.forEach(p => { if(p.style==="alt"){if(!["peluche","linares"].includes(p.alt))drawAlt(p);return;} if(edition&&p.style==="personnelBus")return; drawProjectileTrail(p); drawProjectile(p); });
   particles.forEach(drawParticle);
   effects.forEach(drawEffect);
   if(edition&&!workCinematic)drawSuperBlasts();
+  if(edition&&!workCinematic)fighters.forEach(drawRadioCall);
   if(edition){ctx.restore();ctx.translate(-cameraX,0);}
   fighters.forEach(drawRoundIntroSpeech);
   ctx.restore();
@@ -3612,7 +3620,7 @@ const ALT_AUDIO = {
   angel:["altAngel","beamImpact"],primitivo:["altPrimitivo"],peluche:["altPeluche","altPelucheHit"],
   tren:["altTren","voltaicImpact"],linares:["altLinares","voltaicImpact"],gabriel:["altGabriel","altGabrielHit"],
   fernando:["altFernando","emberImpact"],german:["altGerman","altGermanBack","forkliftImpact"],matias:["altMatias","lizardBite"],
-  dario:["altDario","personnelBusImpact"]
+  dario:["altDario","radioCall","altDarioHit"]
 };
 const audioDecodes=[];
 const decodedAudio=new Map();
@@ -4658,12 +4666,23 @@ function drawWorkProjectile(p) {
 // A coach has one collision front; its long visual body keeps travelling after contact.
 function spawnPersonnelBus(owner) {
   const direction=owner.facing,x=owner.x+direction*50;
+  if(edition){
+    // It enters from the edge of the screen behind him, at full speed.
+    const edge=direction>0?Math.min(x,cameraX-20):Math.max(x,cameraX+VIEW_WIDTH+20);owner.attackSound=null;
+    projectiles.push({owner,style:"personnelBus",direction,x:edge,prevX:edge,y:FLOOR,prevY:FLOOR,arriving:true,
+      originX:owner.x,vx:direction*1950,age:0,life:3,contactDone:false,damage:powerDamage(owner),sound:startCombatSound("personnelBus")});
+    return;
+  }
   const sound=owner.attackSound||startCombatSound("personnelBus");owner.attackSound=null;
   projectiles.push({owner,style:"personnelBus",direction,x,prevX:x,y:FLOOR,prevY:FLOOR,
     originX:owner.x,vx:direction*720,age:0,life:2.25,contactDone:false,damage:powerDamage(owner),sound});
 }
 function updatePersonnelBus(p,dt) {
   p.prevX=p.x;p.prevY=p.y;p.age+=dt;p.life-=dt;p.x+=p.vx*dt;
+  if(p.arriving){
+    if((p.x-p.originX)*p.direction<50)return;
+    p.arriving=false;p.x=p.originX+p.direction*50;p.prevX=p.x;p.vx=p.direction*720;
+  }
   if(!p.contactDone) {
     const target=p.owner===player?cpu:player,range=stats[p.owner.kind].powerRange;
     const end=p.originX+p.direction*range;
@@ -4682,6 +4701,26 @@ function updatePersonnelBus(p,dt) {
   if(p.life<=0 || (p.direction>0?rear>STAGE_RIGHT+80:rear<STAGE_LEFT-80)) {
     stopCombatSound(p.sound,true);const i=projectiles.indexOf(p);if(i>=0)projectiles.splice(i,1);
   }
+}
+// Waves from the aerial and what he is asking for.
+function drawRadioCall(f) {
+  if(f.kind!=="dario"||f.action!=="special"||f.specialStyle!=="personnelBus")return;
+  const t=f.actionDuration-f.actionTime,d=f.facing,H=bodyHeight(f),x=f.x+d*H*.215,y=f.y-H*.97,q=smoothstep((t-.05)/.10)*smoothstep((f.actionTime-.02)/.10);
+  if(q<=0)return;
+  ctx.save();ctx.lineCap="round";ctx.lineJoin="round";
+  if(!f.specialSpawned)for(let i=0;i<3;i++){
+    const u=(t*3.4+i/3)%1;ctx.globalAlpha=q*(1-u);ctx.strokeStyle=i%2?"#ffffff":"#7fe3ff";ctx.lineWidth=3.4-u*1.6;
+    for(const s of [0,Math.PI]){ctx.beginPath();ctx.arc(x,y,8+u*30,s-.75,s+.75);ctx.stroke();}
+  }
+  const text="¡MANDÁ EL COLECTIVO!",w=226,h=42,bx=Math.max(cameraX+VIEW_WIDTH*(1-1/camZoom)/2+8,Math.min(cameraX+VIEW_WIDTH-w-8,x-w/2+d*20)),by=y-88;
+  ctx.globalAlpha=q;ctx.translate(bx+w/2,by+h/2);ctx.scale(.7+.3*q,.7+.3*q);ctx.fillStyle="#fffbe9";ctx.strokeStyle="#1b1d26";ctx.lineWidth=3;
+  // Radio speech: a jagged balloon.
+  ctx.beginPath();for(let i=0;i<=40;i++){const a=i/40*Math.PI*2,k=i%2?1:1.10,c=Math.cos(a),s=Math.sin(a),n=Math.pow(Math.abs(c)**4+Math.abs(s)**4,-.25);ctx.lineTo(c*n*w/2*(i%2?1:1.035),s*n*h/2*k);}
+  ctx.closePath();ctx.fill();ctx.stroke();
+  const tip=x-bx-w/2;ctx.beginPath();ctx.moveTo(tip-12,h/2-2);ctx.lineTo(tip-1,h/2+11);ctx.lineTo(tip+1,h/2+5);ctx.lineTo(tip+3,h/2+23);ctx.lineTo(tip+10,h/2-2);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#fffbe9";ctx.fillRect(tip-10,h/2-7,18,6);
+  ctx.fillStyle="#1b1d26";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="900 17px Arial, sans-serif";ctx.fillText(text,0,1,w-18);
+  ctx.restore();
 }
 function drawPersonnelBus(p) {
   const front=lerp(p.prevX,p.x,renderAlpha),bounce=Math.sin(p.age*38)*.8;
@@ -6329,7 +6368,10 @@ function launchAlt(f) {
   if(f.kind==="fernando"){add({life:3.6});smokeBurst(f.x,FLOOR-80,26);startCombatSound("altFernando");}
   if(f.kind==="german"){add({x:f.x+d*58,life:.60});startCombatSound("altGerman");}
   if(f.kind==="matias"){add({x:f.x+d*60,y:FLOOR-14,vx:d*330,life:3.4,radius:22});startCombatSound("altMatias");}
-  if(f.kind==="dario"){add({x:f.x-d*40,vx:d*980,life:.74,radius:60});startCombatSound("altDario");}
+  if(f.kind==="dario"){
+    for(const p of projectiles)if(p.style==="alt"&&p.alt==="dario"&&p.owner===f)p.life=Math.min(p.life,.2);
+    add({x:f.x+d*46,y:FLOOR-112,prevY:FLOOR-112,vx:d*900,life:3.2,closed:true,items:[],trail:[],struck:false});startCombatSound("altDario");
+  }
 }
 function updateAlt(p,dt) {
   const o=p.owner,t=rivalOf(o),gone=()=>{const i=projectiles.indexOf(p);if(i>=0)projectiles.splice(i,1);};
@@ -6391,13 +6433,36 @@ function updateAlt(p,dt) {
     if(p.x<STAGE_LEFT||p.x>STAGE_RIGHT){gone();return;}
     if(touchable&&t.y>FLOOR-34&&near(20)){gone();altHit(o,p.damage,{low:true,direction:p.direction,sourceX:p.x,knock:120});}
   }
-  if(p.alt==="dario"){
-    p.x+=p.vx*dt;p.vx*=Math.exp(-3.4*dt);
-    if(p.age>.10&&!p.contactDone&&touchable&&(t.x-o.x)*p.direction>0&&(p.x+p.direction*96-t.x)*p.direction>0&&t.y>FLOOR-96){
-      p.contactDone=true;p.vx*=.35;altHit(o,p.damage,{knock:470,launch:true});dustBurst(t.x,FLOOR,16);
-    }
-    if(Math.random()<dt*30)dustBurst(p.x-p.direction*70,FLOOR,1);
+  if(p.alt==="dario")updateLuggage(p,dt,o,t,touchable,gone);
+}
+// The case flies out, turns in the air and comes back to Darío's hands. Each
+// way can hit once; the second hit brings the rival closer to him.
+function updateLuggage(p,dt,o,t,touchable,gone) {
+  luggage.step(p,dt);
+  if(!p.closed)return;
+  const d=p.direction,burst=()=>{p.closed=false;p.fall=p.age;p.fallX=p.x;p.fallY=p.y;p.life=1.5;p.contactDone=true;};
+  p.spin+=dt*19*d;p.trail.unshift({x:p.x,y:p.y,a:p.spin});if(p.trail.length>9)p.trail.pop();
+  if(o.action==="hit"||o.knockdown){luggage.spill(p,p.x,p.y,5,0);burst();return;}
+  const out=p.age<luggage.OUT;
+  if(out){
+    const q=1-(1-p.age/luggage.OUT)**2;
+    p.x=Math.max(STAGE_LEFT+24,Math.min(STAGE_RIGHT-24,p.originX+d*(46+(luggage.REACH-46)*q)));p.vx=d;
+  }else{
+    p.vx=Math.sign(o.x-p.x)||-d;p.x+=p.vx*Math.min(1150,(p.age-luggage.OUT)*2900)*dt;
+    if((o.x-p.x)*p.vx<44){sfx("block");gone();return;}
   }
+  if(!t.crouching&&!t.lowAttack)p.y+=(FLOOR-112-p.y)*(1-Math.exp(-9*dt));
+  dipShot(p,t,dt);
+  if(!touchable||(out?p.struck:p.returned))return;
+  const box={left:Math.min(p.prevX,p.x)-30,right:Math.max(p.prevX,p.x)+30,top:p.y-24,bottom:p.y+24};
+  if(!overlaps(box,powerBox(t)))return;
+  if(out)p.struck=true;else p.returned=true;
+  const way=out?d:-d,clean=altHit(o,p.damage/2,{direction:way,knock:out?90:170,sourceX:o.x,x:t.x,y:p.y});
+  if(out){luggage.spill(p,p.x,p.y,clean?4:1,way);return;}
+  luggage.spill(p,p.x,p.y,clean?14:2,way);
+  if(!clean)return;
+  burst();floatText("¡EXCESO DE EQUIPAJE!",t.x,FLOOR-215,"#ffc48a",22);screenShake=Math.max(screenShake,7);
+  if(!t.knockdown&&!t.safetyHold&&!t.concreteHold)beginKnockdown(t,way*150);
 }
 // Wet concrete poured along the floor, glossy like ice.
 function drawSlick(p,x,t,d,fade) {
@@ -6450,7 +6515,7 @@ function drawAlt(p) {
   }else if(p.alt==="matias"){
     edition.prop("lizard",x,FLOOR-10,92,Math.sin(t*26)*.07*d,d,fade,.5);
   }else if(p.alt==="dario"){
-    edition.prop("personnelBus",x-d*30,FLOOR+Math.sin(t*50)*1.6,270,Math.max(0,.34-t)*.06*d,d,fade);
+    luggage.draw(p,x,lerp(p.prevY,p.y,renderAlpha),fade);
   }
   ctx.restore();
 }

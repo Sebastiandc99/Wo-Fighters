@@ -243,3 +243,24 @@ test("the versus card is drawn for every fighter and ends in the round intro",()
     assert.equal(g.run("vsTime"),0);assert.equal(g.run("state"),"intro");
   }
 });
+
+test("Darío calls by radio before the bus comes in, and a hit during the call cancels it",()=>{
+  let g=arena("dario","angel",380,600);g.run('attack(player,"special")');assert.equal(g.run("player.specialStyle"),"personnelBus");
+  g.tick(.3);g.run("draw()");assert.equal(g.run("projectiles.length"),0);assert.equal(g.run("player.action"),"special");
+  g.tick(.2);assert.ok(g.run("projectiles[0].x<player.x-100"));assert.equal(g.run("cpu.health"),100);
+  g.tick(.9);g.run("draw()");assert.ok(g.run("cpu.health")<90);g.tick(3);assert.equal(g.run("projectiles.length"),0);
+  g=arena("dario","angel",400,470);g.run('attack(player,"special")');g.tick(.2);g.run('attack(cpu,"punch")');g.tick(1.5);
+  assert.ok(g.run("player.health")<100);assert.equal(g.run("projectiles.length"),0);assert.equal(g.run("cpu.health"),100);
+});
+test("the travel case is not a bus: it hits going out and coming back, and guarding stops both",()=>{
+  for(const [guard,low] of [[false,false],[false,true],[true,false],[true,true]]){
+    const g=arena("dario","angel",360,600);g.run(`held2.guard=${guard};held2.down=${low}`);g.tick(.1);
+    g.run('held.right=true;attack(player,"special");held.right=false');assert.equal(g.run("player.specialStyle"),"alt");
+    const steps=new Set([100]);let near=999;for(let i=0;i<110;i++){g.tick(.02);if(i%5===0)g.run("draw()");steps.add(g.run("cpu.health"));near=Math.min(near,g.run("cpu.x"));}
+    assert.equal(steps.size,3,`${guard} ${low}`);
+    if(guard)assert.ok(g.run("cpu.health")>97);else{assert.ok(g.run("cpu.health")<91);assert.ok(near<560,"brings the rival closer");}
+    g.tick(2);assert.equal(g.run("projectiles.length"),0);
+  }
+  const g=arena("dario","angel",360,900);g.run('held.right=true;attack(player,"special");held.right=false');g.tick(1.6);
+  assert.equal(g.run("cpu.health"),100);assert.equal(g.run("projectiles.length"),0,"caught when it misses");
+});

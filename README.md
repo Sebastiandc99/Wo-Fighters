@@ -47,6 +47,7 @@ de `edition`, y en `arena/rincon.js`; las pruebas están en `tests/arcade.test.c
 - Las diez fatalities están en `arena/fatality.js` y sus sonidos en `scripts/build-fatality-audio.py`. La sangre se apaga desde la pausa (SANGRE: NO) y queda guardada. Las caras nunca se alteran.
 - Agacharse no esquiva los poderes: hay que cubrirse. Agachado y cubierto se bloquean todos los que se pueden bloquear.
 - La pantalla de VS (`arena/versus.js`) usa recortes de los retratos originales, hechos con `scripts/build-versus-art.py`, sobre el escenario elegido.
+- Darío pide el colectivo por radio (0,46 s) y entra desde el borde de la pantalla; si lo golpean mientras llama, no viene. Su segundo poder es una valija que va y vuelve (`arena/luggage.js`) y puede pegar en cada pasada.
 - PRÁCTICA: sin reloj, con vida y energía recargables; el rival se cambia desde la pausa.
 
 ## Verificación

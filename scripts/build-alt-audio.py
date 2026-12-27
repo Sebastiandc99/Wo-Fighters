@@ -84,7 +84,21 @@ write('altGermanBack',mix(.85,(0,1,ring(.8,[523,871,1420,2350,3310],5)),(0,.6,no
 # Matías: claws scurry over the ground after a short hiss.
 claws=[(.10+i*.048+rng.uniform(0,.01),.9*(1-i*.035),noise(.022,1100,5200)*np.exp(-seconds(.022)*150)) for i in range(20)]
 write('altMatias',mix(1.15,(0,.7,whoosh(.3,2200,7500,.25)),*claws,*[(at,.42,thump(.05,240,130,40)) for at in np.arange(.1,1.05,.096)]),2.2)
-# Darío: horn, engine and a hard brake.
-t=seconds(.30);beep=sum(np.tanh(1.6*np.sin(2*np.pi*f*t)) for f in (392,494))/2
-t=seconds(.62);brake=np.sin(2*np.pi*np.cumsum(1950-520*(t/.62)+35*np.sin(2*np.pi*57*t))/RATE)*.6+noise(.62,1500,3600)*.7
-write('altDario',mix(1.05,(0,.8,clip('wo-personnelBus-v1.mp3',.3,1.0)),(0,.55,fade(beep,.01,.05)),(.28,.6,fade(brake,.05,.25)),(.80,.4,whoosh(.24,1800,8000,.15))))
+# Darío: a hard case whirls through the air and comes back; then it bursts open.
+turns=[(.02+i*.105,.62+.38*np.sin(np.pi*min(1,i/9)),whoosh(.15,260,2300,.5)) for i in range(10)]
+latch=lambda f:ring(.09,[f,f*1.62,f*2.7],42)
+write('altDario',mix(1.25,(0,.55,latch(1500)),(.05,.5,latch(1900)),(0,.5,whoosh(.4,180,1500,.3)),*turns,*[(.10+i*.21,.20,ring(.12,[720,1180,1840],26)) for i in range(5)]))
+zip_=noise(.24,1800,7000)*(.4+.6*(np.sin(2*np.pi*np.cumsum(np.linspace(60,210,int(.24*RATE)))/RATE)>0))
+write('altDarioHit',mix(.72,(0,1,thump(.24,210,62,12)),(0,.85,noise(.09,500,4200)*np.exp(-seconds(.09)*34)),(.01,.45,latch(980)),(.07,.45,fade(zip_,.01,.08)),(.12,.6,whoosh(.4,500,3600,.25)),*[(.24+i*.09,.34,thump(.07,190-i*18,80,30)) for i in range(4)]))
+# Darío's radio: key click, squelch, a garbled order and the closing beep.
+def radio_voice(length,base,vowels):
+    t=seconds(length);pitch=base*(1+.10*np.sin(2*np.pi*3.1*t)-.12*t/length)
+    buzz=np.sign(np.sin(2*np.pi*np.cumsum(pitch)/RATE))*.5+noise(length,300,3000)*.12
+    x=np.zeros(len(t));step=len(t)//len(vowels)
+    for i,(a,b) in enumerate(vowels):
+        part=buzz[i*step:(i+1)*step];f=np.fft.rfftfreq(len(part),1/RATE);gain=np.exp(-((f-a)/170)**2)+.8*np.exp(-((f-b)/260)**2)
+        x[i*step:(i+1)*step]=fade(np.fft.irfft(np.fft.rfft(part)*gain,len(part)),.008,.022)*(1 if i%3 else .8)
+    x/=np.abs(x).max();return np.tanh(2.6*x)
+squelch=lambda n:fade(noise(n,900,4200),.002,.02)
+write('radioCall',mix(.66,(0,.8,ring(.03,[2400,3900],160)),(.015,.45,squelch(.05)),(.06,.95,radio_voice(.40,138,[(700,1250),(450,2000),(720,1300),(520,1900),(480,950),(560,1750),(430,900)])),
+    (.06,.10,noise(.42,900,3600)),(.475,.5,squelch(.06)),(.53,.55,fade(np.sin(2*np.pi*1180*seconds(.09)),.004,.02))))
