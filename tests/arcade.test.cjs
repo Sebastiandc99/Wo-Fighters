@@ -339,3 +339,18 @@ test("Matías's lizard leaps and bites, and lets go; a low guard sends it back",
     assert.equal(bitten,!guard);assert.ok(guard?g.run("cpu.health")>95:g.run("cpu.health")<92);assert.equal(g.run("projectiles.length"),0);
   }
 });
+test("each arena has three ambients that take turns from one fight to the next, and all of them draw",()=>{
+  const fs=require("node:fs"),path=require("node:path"),g=arena(),names=new Set();
+  for(const stage of ["generadores","planta","salinas"]){
+    const seen=[];g.run(`stageChoice="${stage}"`);
+    for(let fight=0;fight<4;fight++){
+      const next=g.run(`backdrop.upcoming("${stage}").name`);g.start();seen.push(g.run("backdrop.index()"));names.add(next);
+      assert.equal(next,g.run(`backdrop.AMBIENTS["${stage}"][backdrop.index()].name`));
+      const file=g.run("backdrop.image().src");assert.ok(fs.existsSync(path.join(__dirname,"..",file)),file);
+      for(let i=0;i<40;i++){g.tick(.9);g.run("roundTime=60;draw()");}
+      assert.equal(g.run("player.health+cpu.health"),200);
+    }
+    assert.deepEqual([...seen].sort().slice(0,1).concat(new Set(seen).size),[0,3]);assert.equal(seen[3],seen[0]);
+  }
+  assert.equal(names.size,9);
+});

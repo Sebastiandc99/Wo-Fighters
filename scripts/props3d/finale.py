@@ -2,7 +2,7 @@
 from studio import *
 from mathutils import noise as N
 BOLD='/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf';SIGNS='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
-want=sys.argv[1:]
+want=sys.argv[1:] if Path(sys.argv[0]).name=="finale.py" else ["-"]
 def job(f):
     if not want or f.__name__ in want:f()
 def lumps(items,mat,resolution=.045,rough=0,scale=3,seed=0):

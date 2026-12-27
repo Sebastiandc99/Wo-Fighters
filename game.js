@@ -762,7 +762,7 @@ function openSelection() {
 // Prepare only the selected arena while the player is still in the menus.
 // A stale decode must never evict the current fight's background.
 function warmArena(key){
-  const image=stageImages[key];
+  const image=edition?backdrop.upcoming(key).image:stageImages[key];
   if(!edition || !image?.decode)return;
   image.decode().then(()=>{
     const prepare=()=>{
@@ -776,9 +776,10 @@ function chooseStage(key, playSound = true) {
   if (!stages[key]) return;
   stageChoice = key;
   warmArena(key);
-  document.getElementById("stagePreview").src = stages[key].src;
+  const ambient = edition && backdrop.upcoming(key);
+  document.getElementById("stagePreview").src = ambient ? ambient.image.src : stages[key].src;
   document.getElementById("stageName").textContent = stages[key].name;
-  document.getElementById("stageDescription").textContent = stages[key].description;
+  document.getElementById("stageDescription").textContent = ambient ? ambient.name : stages[key].description;
   document.querySelectorAll("[data-stage]").forEach(button => {
     button.classList.toggle("selected", button.dataset.stage === key);
     button.setAttribute("aria-pressed", String(button.dataset.stage === key));
@@ -1061,6 +1062,7 @@ function startGame(choice, opponentKind = null, keepCampaign = false) {
     id: globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2),
     playerKind: choice, cpuKind: gameMode === "versus" || online?.active ? (stats[opponentKind] ? opponentKind : opponentChoice) : keepCampaign && stats[opponentKind] ? opponentKind : opponents.includes(opponentKind) ? opponentKind : opponents[Math.floor(Math.random() * opponents.length)] };
   selectMusic();
+  if (edition) backdrop.begin();
   startRound();
   vsTime = edition ? versusCard.LENGTH : 0;
   if (edition) startCombatSound("versusGong");
@@ -2626,7 +2628,8 @@ function draw() {
   ctx.translate(shakeX, shakeY);
   if(edition)applyArcadeCamera();
   if(edition){ctx.save();edition.camera('stage');}
-  drawStage(stageImages[stageChoice], parallaxX);
+  drawStage(edition?backdrop.image():stageImages[stageChoice], parallaxX);
+  if(edition)backdrop.draw(parallaxX);
   if(edition){
     ctx.restore();ctx.save();edition.camera('fans');edition.scene();ctx.restore();
     ctx.save();edition.camera('fighters');
@@ -2662,7 +2665,7 @@ function draw() {
       if(workCinematic.prelude>0)superShow.drawCutIn(workCinematic);else superShow.drawFrame(workCinematic);
     }
   }
-  if(edition)superShow.flash();
+  if(edition){backdrop.front();superShow.flash();}
   fighters.forEach(drawComboHud);
   drawCornerCameo();
   if(edition){

@@ -10,14 +10,14 @@ const versusCard = (() => {
   const TONE={angel:'#ff9b1f',primitivo:'#4a86ff',peluche:'#9fb4c8',tren:'#55c8ff',linares:'#ffd02e',gabriel:'#3fe0c0',fernando:'#ff5a28',german:'#ff3b3b',matias:'#58d65a',dario:'#6f9bff'};
   const load=src=>{const image=new Image();image.decoding='async';image.src=src;return image;};
   const art=Object.fromEntries(Object.keys(LOOK).map(kind=>[kind,load('arena/vs-'+kind+'.webp')])),mark=load('arena/vs-mark.webp');
-  let backdrop=null,backdropKey='';
+  let blurred=null,sceneryKey='';
   // The arena, enlarged and out of focus. Shrinking it first is the blur.
   function scenery(){
-    const image=stageImages[stageChoice];if(!image?.complete||!image.naturalWidth)return null;
-    if(backdropKey===stageChoice)return backdrop;
+    const image=backdrop.image(),key=stageChoice+backdrop.index();if(!image?.complete||!image.naturalWidth)return null;
+    if(sceneryKey===key)return blurred;
     const c=document.createElement('canvas');c.width=320;c.height=180;const g=c.getContext('2d');
     g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(image,0,0,320,180);
-    backdropKey=stageChoice;return backdrop=c;
+    sceneryKey=key;return blurred=c;
   }
   function wash(x,y,rx,ry,color,alpha){
     ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.scale(rx,ry);const g=ctx.createRadialGradient(0,0,0,0,0,1);

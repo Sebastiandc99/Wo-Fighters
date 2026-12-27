@@ -42,39 +42,7 @@ window.rinconArena = (() => {
     g.globalCompositeOperation='source-atop';g.fillStyle='rgba(17,20,44,.50)';g.fillRect(0,0,c.width,c.height);
     return softCrowd=c;
   }
-  // Slow smoke, lamps and wind give each arena its own movement.
-  let puff=null;
-  function smokeColumn(x,y,rise,size,count,alpha,seed){
-    if(!puff){puff=document.createElement('canvas');puff.width=puff.height=64;const g=puff.getContext('2d'),v=g.createRadialGradient(32,32,0,32,32,32);
-      v.addColorStop(0,'rgba(226,226,232,.9)');v.addColorStop(1,'rgba(226,226,232,0)');g.fillStyle=v;g.fillRect(0,0,64,64);}
-    for(let i=0;i<count;i++){
-      const q=(stageTime*.11+i/count+seed)%1,r=size*(.35+q);
-      ctx.globalAlpha=alpha*Math.sin(Math.PI*q);
-      ctx.drawImage(puff,x+q*q*70+Math.sin(q*9+i)*5-r,y-q*rise-r,r*2,r*2);
-    }
-  }
-  const lamp=(x,y,r,color,seed)=>{
-    const beat=Math.sin(stageTime*(2.1+seed%3)+seed*2)>.96?.25:1;
-    ctx.globalAlpha=(.30+.10*Math.sin(stageTime*3+seed))*beat;api.glow(x,y,r,r,color);
-  };
-  function ambience(){
-    ctx.save();ctx.translate(-cameraX*.35,0);ctx.imageSmoothingEnabled=true;
-    if(stageChoice==='planta'){
-      smokeColumn(150,70,120,34,7,.30,.1);smokeColumn(655,60,110,30,7,.26,.45);smokeColumn(905,50,100,26,6,.24,.7);
-      ctx.globalCompositeOperation='lighter';
-      [[317,156],[420,150],[562,162],[786,192],[936,216]].forEach(([x,y],i)=>lamp(x,y,40,'#ff9a35',i+1));
-    }else if(stageChoice==='generadores'){
-      smokeColumn(858,158,95,20,7,.34,.2);
-      ctx.globalCompositeOperation='lighter';
-      if(Math.sin(stageTime*4)>.2){ctx.globalAlpha=.8;api.glow(822,186,11,11,'#ff4b36');}
-    }else{
-      ctx.fillStyle='#fff4ec';
-      for(let i=0;i<16;i++){const x=(i*139+stageTime*(120+i*9))%1300-150,y=300+(i*47)%130;ctx.globalAlpha=.10+.07*Math.sin(stageTime+i);ctx.fillRect(x,y,70+i%5*18,1.6);}
-    }
-    ctx.restore();
-  }
   function scene() {
-    if(!workCinematic)ambience();
     if(!images.crowd.naturalWidth || workCinematic) return;
     ctx.save();
     ctx.imageSmoothingEnabled = true;

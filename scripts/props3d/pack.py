@@ -9,8 +9,10 @@ SRC=Path(sys.argv[1]);ROOT=Path(__file__).resolve().parents[2]/'arena'
 # name: longest side in the atlas; a list keeps every frame on the same canvas.
 SIZE={'ball':250,'paddle':420,'beam':600,'groundrod':340,'slick':900,'pour':240,'opencase':300,'vest':96,'towel':90,'sock':70,'ticket':66,**{f'rock{i}':58 for i in range(6)},**{f'suitcase{i:02d}':200 for i in range(16)},**{f'smoke{i}':190 for i in range(6)},
     'bone':120,'skull':130,'jaw':84,'ribs':200,'pelvis':130,**{f'meat{i}':70 for i in range(3)},'boot':100,'panel':330,'plinth':330,'cigarette':480,'ashtray':340,'lighter':130,'bin':230,'lid':200,
-    'bale':200,'board':270,'clamp':150,'bulb':130,'chute':320,'acta':230,'tag':200,'block':330}
-KEEP={'pour'}|{n for n in SIZE if n.startswith('suitcase')}  # not trimmed: a tile and an object that turns
+    'bale':200,'board':270,'clamp':150,'bulb':130,'chute':320,'acta':230,'tag':200,'block':330,
+    'forklift':330,'forks':140,'bigbag':190,'truck':240,'truckload':150,'pickup':320,'digtracks':146,'dighouse':138,'digboom':226,'digstick':130,'digbucket':66,'fan':72,**{f'vent{i}':64 for i in range(4)},'milltower':230,'millblades':250,'condor':140,
+    **{f'walk{i}':84 for i in range(6)},'welder':62,'signal0':92,'signal1':84,'jib':420,'hook':70,'spool':170,'cage':110,'tumble':96,**{f'wade{i}':104 for i in range(4)},**{f'fly{i}':124 for i in range(4)}}
+KEEP={'pour','jib'}|{n for n in SIZE if n.startswith(('suitcase','walk','vent','wade','fly','signal'))}  # not trimmed: tiles, objects that turn and figures that move
 def webbing():
     """Yellow polyester sling: diagonal weave, sewn borders, dirt."""
     w,h=64,128;y,x=np.mgrid[0:h,0:w];u=x/(w-1)*2-1
