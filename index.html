@@ -30,7 +30,7 @@
       font: bold 13px system-ui, sans-serif; letter-spacing: .04em;
     }
   </style>
-  <link rel="stylesheet" href="arena/rincon.css?v=7">
+  <link rel="stylesheet" href="arena/rincon.css?v=8">
 </head>
 <body>
   <main id="arcade" class="arcade" aria-label="Wo Fighters">
@@ -56,9 +56,10 @@
         <div class="mode-options">
           <button id="soloBtn" data-mode="solo" class="mode-option selected" type="button"><strong>1 JUGADOR</strong><span>TORNEO INDIVIDUAL</span></button>
           <button id="versusBtn" data-mode="versus" class="mode-option" type="button"><strong>2 JUGADORES</strong><span>Duelo en la misma pantalla</span></button>
+          <button id="trainingBtn" data-mode="training" class="mode-option" type="button"><strong>PRÁCTICA</strong><span>Entrenamiento libre, sin reloj</span></button>
         </div>
         <button id="onlineBtn" class="arcade-btn online-mode-btn" type="button" hidden>JUGAR ONLINE</button>
-        <p class="mode-note">En celular: controles para ambos lados · En PC: un teclado</p>
+        <p class="mode-note">En celular: controles para ambos lados · En PC: teclado o mando</p>
         <button id="modeBackBtn" class="arcade-btn" type="button">MENÚ PRINCIPAL</button>
       </div>
     </section>
@@ -160,17 +161,17 @@
       <canvas id="game" width="960" height="540" aria-label="Combate de Wo Fighters"></canvas>
 
       <div class="hud" aria-hidden="true">
-        <div class="hud-side left-hud">
+        <div class="hud-side left-hud"><img id="leftFace" class="hud-face" alt="" draggable="false">
           <div class="name-row"><strong id="leftName">SERGIO</strong><span>1P</span></div>
-          <div class="health-shell"><div id="leftHealth" class="health-fill"></div></div>
+          <div class="health-shell"><i id="leftLag" class="health-lag"></i><div id="leftHealth" class="health-fill"></div></div>
           <div class="power-shell"><div id="leftPower" class="power-fill"></div></div>
           <div class="score-line">SCORE <strong id="leftScore">000000</strong></div>
           <div id="leftRounds" class="round-wins"><i></i><i></i></div>
         </div>
         <div id="timer" class="timer">60</div>
-        <div class="hud-side right-hud">
+        <div class="hud-side right-hud"><img id="rightFace" class="hud-face" alt="" draggable="false">
           <div class="name-row"><span id="rightRole">CPU</span><strong id="rightName">BLOTTA</strong></div>
-          <div class="health-shell"><div id="rightHealth" class="health-fill"></div></div>
+          <div class="health-shell"><i id="rightLag" class="health-lag"></i><div id="rightHealth" class="health-fill"></div></div>
           <div class="power-shell"><div id="rightPower" class="power-fill"></div></div>
           <div class="score-line">SCORE <strong id="rightScore">000000</strong></div>
           <div id="rightRounds" class="round-wins"><i></i><i></i></div>
@@ -190,15 +191,17 @@
             <section class="pause-controls" aria-label="Guía de controles">
               <h3>CONTROLES</h3>
               <div class="control-columns">
-                <div><h4>ACCIÓN</h4><p>Moverse</p><p>Saltar / agacharse</p><p>Puño / patada</p><p>Gancho / barrida</p><p>Cubrirse / rodar</p><p>Poder común</p><p>Súper · barra llena</p></div>
-                <div><h4>1P</h4><p>A / D</p><p>W / S</p><p>J / K</p><p>S + J / S + K</p><p>I / O</p><p>L</p><p>S + L</p></div>
-                <div id="pauseControls2"><h4 id="pauseControls2Title">2P</h4><p>← / →</p><p>↑ / ↓</p><p>7 / 8</p><p>↓ + 7 / ↓ + 8</p><p>0 / 5</p><p>9</p><p>↓ + 9</p></div>
+                <div><h4>ACCIÓN</h4><p>Moverse</p><p>Saltar / agacharse</p><p>Puño / patada</p><p>Gancho / barrida</p><p>Cubrirse / rodar</p><p>Poder común</p><p>Segundo poder</p><p>Golpe propio</p><p>Agarre (rompe defensa)</p><p>Paso rápido</p><p>Súper · barra llena</p></div>
+                <div><h4>1P</h4><p>A / D</p><p>W / S</p><p>J / K</p><p>S + J / S + K</p><p>I / O</p><p>L</p><p>Adelante + L</p><p>Adelante + J</p><p>H, o J + K juntas</p><p>A A / D D</p><p>S + L</p></div>
+                <div id="pauseControls2"><h4 id="pauseControls2Title">2P</h4><p>← / →</p><p>↑ / ↓</p><p>7 / 8</p><p>↓ + 7 / ↓ + 8</p><p>0 / 5</p><p>9</p><p>Adelante + 9</p><p>Adelante + 7</p><p>6, o 7 + 8 juntas</p><p>← ← / → →</p><p>↓ + 9</p></div>
               </div>
-              <p class="touch-guide">CELULAR: deslizá la palanca para moverte, saltar o agacharte; también acepta diagonales. Mantenela abajo mientras tocás GOLPE para el gancho, PATADA para la barrida o PODER para el súper.</p>
+              <p class="touch-guide">CELULAR: deslizá la palanca para moverte, saltar o agacharte; también acepta diagonales. Mantenela abajo mientras tocás GOLPE para el gancho, PATADA para la barrida o PODER para el súper. Hacia adelante, PODER usa el segundo poder y GOLPE el golpe propio. AGARRE rompe la defensa; si te agarran, tocalo enseguida para soltarte.</p>
+              <p class="touch-guide combo-controls">MANDO: X golpe · A patada · Y poder · B rodar · LB agarre · RB cubrirse · START pausa. Rodar necesita un segundo para volver a usarse. Al ganar la pelea, apretá PODER cuando aparezca «¡TERMINALO!».</p>
               <p class="touch-guide combo-controls">COMBOS: G es GOLPE (J / 7) y P es PATADA (K / 8). En celular usá los mismos botones A y B. Pulsá cada golpe en orden; ← siempre significa atrás respecto al rival. No gastan energía.</p>
             </section>
             <section class="pause-powers" aria-label="Poderes de los luchadores"><div id="pausePowers1"></div><div id="pausePowers2"></div></section>
           </div>
+          <div id="trainingOptions" class="pause-actions training-options" hidden><button id="trainingModeBtn" class="arcade-btn" type="button">RIVAL: QUIETO</button><button id="trainingRivalBtn" class="arcade-btn" type="button">CAMBIAR RIVAL</button></div>
           <div class="pause-actions">
           <button id="resumeBtn" class="arcade-btn primary" type="button">CONTINUAR</button>
           <button id="quitBtn" class="arcade-btn" type="button">SALIR AL MENÚ PRINCIPAL</button>
@@ -266,10 +269,10 @@
         <span class="solo-help"><kbd>L</kbd> PODER</span>
         <span class="solo-help"><kbd>I</kbd> CUBRIR</span>
         <span class="solo-help"><kbd>O</kbd> EVADIR</span>
-        <span class="solo-help" id="abilityHelp"><kbd>H</kbd> <span id="abilityKeyLabel">HUMO</span></span>
+        <span class="solo-help" id="abilityHelp" hidden><span id="abilityKeyLabel"></span></span><span class="solo-help"><kbd>H</kbd> AGARRE</span><span class="solo-help"><kbd>→</kbd>+<kbd>L</kbd> 2.º PODER</span>
         <span class="solo-help"><kbd>↓ + L</kbd> SÚPER 100%</span><span class="solo-help"><kbd>ESPACIO</kbd> PAUSA</span>
 
-        <span class="versus-help">1P: WASD · J/K/L · S+L SÚPER · I CUBRIR · O EVADIR</span><span class="versus-help">2P: FLECHAS · 7/8/9 · ↓+9 SÚPER · 0 CUBRIR · 5 EVADIR</span><span class="versus-help">ESPACIO: PAUSA</span>
+        <span class="versus-help">1P: WASD · J/K/L · S+L SÚPER · I CUBRIR · O EVADIR · H AGARRE</span><span class="versus-help">2P: FLECHAS · 7/8/9 · ↓+9 SÚPER · 0 CUBRIR · 5 EVADIR · 6 AGARRE</span><span class="versus-help">ESPACIO: PAUSA</span>
       </div>
     </section>
 
@@ -283,7 +286,7 @@
   </main>
 
   <script src="mobile.js?v=1"></script>
-  <script src="arena/rincon.js?v=perfiles17"></script>
-  <script src="game.js?v=combate14"></script>
+  <script src="arena/rincon.js?v=arcade18"></script>
+  <script src="game.js?v=arcade18"></script>
 </body>
 </html>

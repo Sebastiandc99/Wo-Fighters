@@ -4,7 +4,7 @@ function game(sourcePath = path.join(__dirname, "..", "game.js"),{arena3d=false}
   const nodes = new Map();
   const requestedImages = [];
   const context2d = new Proxy({}, {
-    get: (_, name) => name.startsWith("create") ? () => ({ addColorStop(offset, color) {
+    get: (_, name) => name.startsWith("create") ? () => ({ data: [], addColorStop(offset, color) {
       if (typeof color !== 'string' || !/^(#|rgba?\(|transparent)/.test(color)) throw new TypeError('Invalid canvas gradient color: '+color);
     } }) : () => {},
     set: () => true

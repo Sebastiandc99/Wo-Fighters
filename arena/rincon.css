@@ -54,3 +54,31 @@
 #arcade .fight-screen .round-label{top:18%}
 #arcade .fight-screen .desktop-help{font:600 .94cqw Arial,sans-serif}
 #arcade .select-header h2,#arcade .selection-info h3,#arcade .menu-card h2,#arcade .stage-info h3{background:none;-webkit-text-fill-color:#ffe079;-webkit-text-stroke:0;text-shadow:0 .18cqw 0 #913612,0 .3cqw .3cqw #061020;filter:none}
+
+/* Arcade HUD: margins, portraits and a delayed damage bar. */
+#arcade .fight-screen .hud{inset:2.6% 2.2% auto;gap:.5cqw}
+.two-touch #arcade .fight-screen .hud{inset:1.5% 12% auto}
+#arcade .hud-side{padding-left:5.2cqw}
+#arcade .right-hud{padding-left:0;padding-right:5.2cqw}
+#arcade .hud-face{position:absolute;left:0;top:0;width:4.7cqw;height:4.7cqw;object-fit:cover;object-position:50% 15%;border:.16cqw solid #ffcf33;background:#091425;transform:skewX(-6deg)}
+#arcade .right-hud .hud-face{left:auto;right:0;border-color:#75dafa}
+#arcade .hud .round-wins{right:4%}
+#arcade .hud .right-hud .round-wins{right:auto;left:4%}
+#arcade .health-lag{position:absolute;inset:1px auto 1px 1px;width:100%;max-width:calc(100% - 2px);background:#e2382c;transition:width .45s ease-out .38s}
+#arcade .right-hud .health-lag{left:auto;right:1px}
+#arcade .health-fill{position:relative;transition-duration:.1s}
+#arcade .desktop-help,#arcade .round-label{transition:opacity .45s}
+#arcade .clean .desktop-help,#arcade .clean .round-label,#arcade .cinematic .round-label,#arcade .cinematic .desktop-help{opacity:0}
+#arcade .versus-card .hud,#arcade .versus-card .round-label,#arcade .versus-card .desktop-help,#arcade .versus-card .campaign-status,#arcade .versus-card .touch-controls,#arcade .versus-card .corner-btn{visibility:hidden}
+#arcade .touch-btn.cooling{opacity:.45}
+#arcade .touch-btn.teleport small{font-size:9px}
+#arcade .mode-options{grid-template-columns:repeat(3,1fr)}
+#arcade .mode-option strong{font-size:clamp(15px,2.7cqw,34px)}
+#arcade .mode-option span{font-size:clamp(10px,1.25cqw,16px)}
+#arcade .training-options{margin-bottom:.6em}
+#arcade .alt-moves{display:grid;gap:.25cqw;margin:.3cqw 0 .5cqw}
+#arcade .alt-moves p{margin:0;color:#fff;font:700 max(8px,.86cqw)/1.25 Arial,sans-serif}
+#arcade .alt-moves b{color:#ffd84d;margin-right:.25em}
+#arcade .alt-moves small{display:block;color:#a9bfd9;font-size:max(7px,.74cqw);font-weight:600}
+
+#arcade .announcement.high{top:25%}

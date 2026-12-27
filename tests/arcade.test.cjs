@@ -1,0 +1,138 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const {game}=require("./engine-harness.cjs");
+const KINDS=["angel","primitivo","peluche","tren","linares","gabriel","fernando","german","matias","dario"];
+function arena(a="angel",b="german",x=400,y=470){
+  const g=game(undefined,{arena3d:true});
+  g.start=(p=a,c=b,px=x,cx=y)=>g.run(`gameMode="versus";aiEnabled=false;startGame("${p}","${c}");vsTime=0;state="playing";player.x=${px};cpu.x=${cx};player.power=cpu.power=100;clearHeld();`);
+  g.start();return g;
+}
+const reload=(g,p,c,px,cx)=>g.start(p,c,px,cx);
+
+test("a grab beats a standing guard and knocks the rival down",()=>{
+  const g=arena();
+  g.run('held2.guard=true;updateHuman(cpu,held2);performAction("ability")');
+  g.tick(1);
+  assert.ok(g.run("cpu.health")<95);assert.equal(g.run("grapple"),null);
+});
+test("answering a grab in time separates both fighters without damage",()=>{
+  const g=arena();
+  g.run('performAction("ability")');
+  while(!g.run("!!grapple"))g.tick(1/120);
+  g.run('performAction("ability",2)');g.tick(.4);
+  assert.equal(g.run("cpu.health"),100);assert.equal(g.run("grapple"),null);assert.equal(g.run("cpu.action"),"idle");
+});
+test("punch and kick together grab, and a grab cannot catch a jump",()=>{
+  const g=arena();
+  g.run('performAction("punch");performAction("kick")');assert.equal(g.run("player.action"),"grab");
+  g.start();g.run('jump(cpu)');g.tick(.1);g.run('performAction("ability")');g.tick(.3);
+  assert.equal(g.run("grapple"),null);assert.equal(g.run("cpu.health"),100);
+});
+test("rolling needs a second before it can be used again",()=>{
+  const g=arena("angel","german",200,900);
+  assert.equal(g.run("evade(player)"),true);g.tick(.8);
+  assert.equal(g.run("evade(player)"),false);g.tick(.7);assert.equal(g.run("evade(player)"),true);
+});
+test("hitting a rival during their own attack adds punish damage",()=>{
+  const plain=arena("angel","angel");plain.run('attack(player,"punch")');plain.tick(.4);
+  const hit=arena("angel","angel");hit.run('attack(cpu,"special");attack(player,"punch")');hit.tick(.4);
+  const a=100-plain.run("cpu.health"),b=100-hit.run("cpu.health");
+  assert.ok(a>0);assert.ok(Math.abs(b/a-1.2)<.02,`${a} ${b}`);
+});
+test("every fighter has a second power that costs 30 and works on both sides",()=>{
+  const g=arena();
+  for(const kind of KINDS)for(const side of [1,-1]){
+    const gap={angel:80,primitivo:75,gabriel:70,fernando:70,german:70,dario:130,peluche:185}[kind]||200;
+    reload(g,kind,"matias",480-side*gap/2,480+side*gap/2);
+    g.run(`player.facing=${side};cpu.facing=${-side};held.${side>0?"right":"left"}=true;attack(player,"special");clearHeld()`);
+    assert.equal(g.run("player.power"),70,kind);
+    if(kind==="gabriel"){g.tick(.08);g.run('attack(cpu,"punch")');}
+    g.tick(2.2);
+    assert.ok(g.run("cpu.health")<100,kind+side);assert.equal(g.run("player.action"),"idle",kind);
+    if(kind==="gabriel")assert.equal(g.run("player.health"),100);
+  }
+});
+test("Germán returns a projectile to its owner",()=>{
+  for(const style of KINDS.filter(k=>!["german","gabriel"].includes(k))){
+    const g=arena(style,"german",250,700);
+    g.run('attack(player,"special")');
+    for(let n=0;n<240&&g.run("cpu.health")===100&&g.run("player.health")===100;n++){
+      if(g.run(`projectiles.some(p=>p.owner===player&&Math.abs((p.x??0)-cpu.x)<330)`)&&g.run('cpu.action')==="idle")g.run('held2.left=true;attack(cpu,"special");held2.left=false');
+      g.tick(1/120);
+    }
+    if(!["angel","linares","dario","matias","fernando","peluche"].includes(style))assert.ok(g.run("player.health")<100||g.run("cpu.health")<100,style);
+  }
+});
+test("forward and punch is a signature strike that still opens every punch combo",()=>{
+  const g=arena();
+  for(const kind of KINDS){
+    reload(g,kind,"primitivo",400,462);
+    const route=g.run(`MELEE_COMBOS.${kind}`).find(r=>r.tokens[0]==="P");
+    if(!route)continue;
+    for(const [i,token] of route.tokens.entries()){
+      g.run(`held.right=${i===0};held.left=${token==="B"};held.down=${token==="U"||token==="D"};performAction("${["P","U"].includes(token)?"punch":"kick"}");clearHeld()`);
+      if(i===0)assert.equal(g.run("player.moveSpec.step>0"),true,kind);
+      g.tick(.06);
+    }
+    g.tick(1.4);assert.equal(g.run("player.comboName"),route.name,kind);
+  }
+});
+test("a connected kick can be cancelled into a power",()=>{
+  const g=arena("tren","german",400,480);
+  g.run('attack(player,"kick")');while(!g.run("player.attackConnected"))g.tick(1/120);
+  g.run('performAction("special")');g.tick(.2);assert.equal(g.run("player.action"),"special");
+});
+test("one extra hit may land on an uppercut, never two",()=>{
+  const g=arena("angel","german",400,450);
+  g.run('held.down=true;attack(player,"punch");held.down=false');while(!g.run("!!cpu.knockdown"))g.tick(1/120);
+  g.tick(.35);
+  assert.equal(g.run('hit(cpu,5,100,0,player,{attackType:"punch",x:cpu.x,y:300})'),true);
+  g.tick(.4);assert.equal(g.run('hit(cpu,5,100,0,player,{attackType:"punch",x:cpu.x,y:300})'),false);
+  g.tick(3);assert.equal(g.run("cpu.action"),"idle");
+});
+test("two quick taps dash",()=>{
+  const g=arena("angel","german",200,900);
+  g.key("KeyD");g.tick(.05);g.key("KeyD","keyup");g.tick(.05);g.key("KeyD");g.tick(.05);
+  assert.ok(g.run("player.vx")>600);
+});
+test("the deciding K.O. opens a finisher; each one ends the match cleanly",()=>{
+  for(const kind of KINDS){
+    const g=arena(kind,"angel",400,470);
+    g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(.4);
+    assert.equal(g.run("finisher.phase"),"wait",kind);assert.equal(g.run("state"),"playing");
+    g.run('performAction("punch")');assert.equal(g.run("finisher.phase"),"wait");
+    g.run('performAction("special")');assert.equal(g.run("finisher.phase"),"act",kind);
+    for(let i=0;i<30;i++){g.tick(.1);assert.doesNotThrow(()=>g.run("draw()"),kind);}
+    assert.equal(g.run("state"),"finished",kind);assert.equal(g.run("match.winner"),0);
+    g.run('startGame("angel","tren")');assert.equal(g.run("finisher"),null);
+  }
+});
+test("ignoring the finisher prompt still ends in a fall",()=>{
+  const g=arena();g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(4);
+  assert.equal(g.run("state"),"finished");assert.equal(g.run("finisher"),null);assert.ok(g.run("!!cpu.knockdown"));
+});
+test("a jab K.O. in an early round knocks the loser down and starts the next round",()=>{
+  const g=arena();g.run('cpu.health=1;attack(player,"punch")');g.tick(1.6);
+  assert.equal(g.run("state"),"roundOver");assert.equal(g.run("cpu.knockdown.phase"),"down");
+  g.tick(2);assert.equal(g.run("match.round"),2);
+});
+test("practice never ends and refills both fighters",()=>{
+  const g=arena();g.run('gameMode="training";cpu.health=1;attack(player,"punch")');g.tick(.5);
+  assert.equal(g.run("state"),"playing");g.tick(3);
+  assert.equal(g.run("cpu.health"),100);assert.equal(g.run("player.power"),100);assert.equal(g.run("roundTime"),90);
+});
+test("late tournament rivals keep human reflexes",()=>{
+  const g=arena();
+  for(const level of g.run("TOURNAMENT_DIFFICULTIES")){assert.ok(level.reaction>=.17);assert.ok(level.guard<=.75);}
+});
+test("long CPU fights of every fighter never lock or break the drawing",()=>{
+  for(const [i,kind] of KINDS.entries()){
+    const g=arena(kind,KINDS[(i+3)%10],300,650);
+    g.run('gameMode="solo";aiEnabled=true');
+    for(let n=0;n<160&&g.run('state')==="playing";n++){
+      if(n%3===0)g.run(`clearHeld();${n%2?"held.right=true":"held.left=true"};performAction(${JSON.stringify(["punch","kick","special","ability","jump","evade"][n%6])})`);
+      g.tick(.15);g.run("draw();updateHud()");
+      assert.ok(g.run("fighters.every(f=>Number.isFinite(f.x+f.y+f.vx+f.vy+f.health)&&f.x>=FIGHTER_LEFT&&f.x<=FIGHTER_RIGHT)"),kind);
+    }
+  }
+});

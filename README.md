@@ -19,6 +19,26 @@ Descomprime el ZIP, abre una terminal dentro de la carpeta `Wo-Fighters` y ejecu
 - Selección con el fondo original de KP Fighter, recuadros y vista previa transparente. Se elige con clic o flechas; pasar el mouse o enfocar con Tab no cambia la elección.
 - Poses revisadas a partir de las referencias originales de Ángel y Primitivo.
 
+## Reglas arcade (edición 3D)
+
+La edición 3D suma una capa de combate inspirada en Mortal Kombat y Street
+Fighter. La versión clásica conserva sus reglas. Todo está en `game.js`, detrás
+de `edition`, y en `arena/rincon.js`; las pruebas están en `tests/arcade.test.cjs`.
+
+| Acción | 1P | 2P | Celular | Mando |
+| --- | --- | --- | --- | --- |
+| Agarre (rompe la defensa) | H, o J + K | 6, o 7 + 8 | AGARRE | LB |
+| Segundo poder (30%) | adelante + L | adelante + 9 | adelante + PODER | adelante + Y |
+| Golpe propio | adelante + J | adelante + 7 | adelante + GOLPE | adelante + X |
+| Paso rápido | A A / D D | ← ← / → → | dos toques de palanca | dos toques |
+| Remate, al ver «¡TERMINALO!» | L | 9 | PODER | Y |
+
+- El impacto congela la acción 70 ms (puño), 100 ms (patada) o 140 ms (gancho y remate).
+- Rodar se recarga en 1,35 s. Golpear a quien ataca o falla suma 20% de daño.
+- Cualquier golpe conectado se puede cancelar con un poder. Tras un gancho entra un solo golpe extra.
+- La CPU del torneo reacciona en 170 ms o más y cubre 74% como máximo.
+- PRÁCTICA: sin reloj, con vida y energía recargables; el rival se cambia desde la pausa.
+
 ## Verificación
 
 `node --test tests/wo.test.cjs tests/peluche.test.cjs tests/physics-parity.test.cjs tests/melee.test.cjs tests/endurance.test.cjs tests/super-show.test.cjs tests/tren.test.cjs tests/concrete-hold.test.cjs tests/joystick.test.cjs tests/mobile-performance.test.cjs` prueba poderes con dibujo por fotograma, controles de teclado y táctiles para ambos jugadores, rendimiento móvil, cinemáticas de la CPU, cambio de ronda y selección. Las pruebas heredadas de KP Fighter incluyen personajes y ranking que no forman parte de este juego.
