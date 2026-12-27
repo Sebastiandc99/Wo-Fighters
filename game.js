@@ -495,6 +495,10 @@ const COMBAT_AUDIO = {
 if(edition)for(const [name,file,volume] of [["cable","cableBolt-v1",.62],["voltaic","voltaicBolt-v1",.72],["voltaicImpact","boltHit-v1",1.05],["arcShot","arcShot-v2",1.25],["arcWhip","arcWhip-v1",1.15],["arcBody","arcBody-v2",1],["arcStorm","arcStorm-v2",1],
   ["superThunder","superThunder-v2",1.25],["stormSuper","stormSuper-v2",1],["transformerSuper","transformerSuper-v2",1],["altTren","altTren-v2",1.05],["altLinares","altLinares-v2",1.05],["boltDash","boltDash-v1",1.05],["boltLand","boltLand-v1",.8]])
   COMBAT_AUDIO[name]={src:"assets/wo-"+file+".mp3",volume,start:0,loop:false};
+// Three takes of a real body fall take turns in the 3D edition (scripts/build-fall-audio.py).
+const BODY_FALLS = edition ? ["bodyFall","bodyFall2","bodyFall3"] : ["bodyFall"];
+if(edition)BODY_FALLS.forEach((name,i)=>{COMBAT_AUDIO[name]={src:`assets/wo-bodyDrop-${"abc"[i]}-v1.wav`,volume:1.25,start:0,loop:false};});
+let bodyFalls = 0;
 // The 100% powers land sooner in the 3D edition (scripts/build-super-timing.py).
 if(edition)for(const name of ["hookSuper","containerSuper","concreteSuper","stormSuper","transformerSuper","safetySuper","lizardRain","flightSuper","fireSuper"])
   COMBAT_AUDIO[name]={...COMBAT_AUDIO[name],src:"assets/wo-"+name+"-fast-v1.mp3"};
@@ -1441,7 +1445,7 @@ function integrateBody(f, dt) {
         if (edition) addScar(f.x);
         addEffect("crack", f.x, FLOOR + 1, "#342a20", 78, .55);
         addEffect("ground", f.x, FLOOR + 2, "#dfbe87", 85, .38);
-        if (["playing", "roundOver", "finished"].includes(state)) startCombatSound("bodyFall");
+        if (["playing", "roundOver", "finished"].includes(state)) startCombatSound(BODY_FALLS[bodyFalls++ % BODY_FALLS.length]);
       }
       if(f.action==="kick" && f.kickStyle==="airKick"){
         stopFighterSound(f);f.action="idle";f.actionTime=f.actionDuration=0;f.moveSpec=null;f.kickStyle=null;f.airAttack=false;
@@ -3756,7 +3760,7 @@ function ensureAudio(fromGesture = false) {
     loadKOAudio();
     loadRoundVoice(match.round);
     if(!fightAudioKinds.has("common")) {
-      for(const name of ["punchHit","kickHit","uppercutHit","bodyFall","meleeSwing","cornerCameo"])loadCombatAudio(name);
+      for(const name of ["punchHit","kickHit","uppercutHit",...BODY_FALLS,"meleeSwing","cornerCameo"])loadCombatAudio(name);
       fightAudioKinds.add("common");
     }
     for(const fighter of fighters)if(!fightAudioKinds.has(fighter.kind)) {
@@ -3883,7 +3887,7 @@ function suspendCombatSounds(includeTails = true) {
 function syncCombatSounds() {
   if (hitStop > 0 || muted || !audioCtx || audioCtx.state !== "running") return;
   for (const voice of combatSounds) {
-    if(state !== "playing" && !(["bodyFall","fireScream","superFire","superThunder","superCrush","superTech","superToxic","arcBody","fatalTitle","goreBones","goreSplat"].includes(voice.name) && ["roundOver", "finished"].includes(state)) && !(voice.name==="versusGong" && state==="intro"))continue;
+    if(state !== "playing" && !([...BODY_FALLS,"fireScream","superFire","superThunder","superCrush","superTech","superToxic","arcBody","fatalTitle","goreBones","goreSplat"].includes(voice.name) && ["roundOver", "finished"].includes(state)) && !(voice.name==="versusGong" && state==="intro"))continue;
     const cue = COMBAT_AUDIO[voice.name];
     if (voice.source || !cue.buffer) continue;
     if (cue.loop === false && voice.elapsed >= Math.min(cue.end ?? cue.buffer.duration,cue.buffer.duration)-cue.start) continue;
