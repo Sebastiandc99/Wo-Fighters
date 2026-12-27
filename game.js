@@ -482,8 +482,8 @@ const COMBAT_AUDIO = {
   ...Object.fromEntries(["superCharge","superFire","superCrush","superTech","superToxic","powerHit"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="powerHit"?.6:name==="superCharge"?.85:1,start:0,loop:false}])),
   // Finishing stage and fatalities (scripts/build-fatality-audio.py).
   ...Object.fromEntries(["finishHush","finishHim","fatalStart","fatalTitle","goreSplat","goreCrush","goreSlice","gorePeel","goreBones","goreCrunch","beastRoar","beastBurp","propeller"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:["finishHim","fatalTitle"].includes(name)?1.1:.85,start:0,loop:false}])),
-  // Announcer and gong (scripts/build-announcer-audio.py).
-  terminalo: {src:"assets/wo-terminalo-v2.mp3",volume:1.6,start:0,loop:false},
+  // Finishing order (Sebastian's own clip) and gong (scripts/build-announcer-audio.py).
+  terminalo: {src:"assets/wo-terminalo-v3.mp3",volume:1.4,start:0,loop:false},
   versusGong: {src:"assets/wo-versusGong-v1.mp3",volume:1,start:0,loop:false},
   crash: {src: "assets/jairo-crash-v1.mp3", volume: .8, start: 0, end: 1.8, loop: false},
   water: {src: "assets/paula-water-v2.mp3", volume: .85, start: 0, end: 2.5, loop: false},
@@ -6607,7 +6607,7 @@ function updateFinisher(dt) {
   if(s.phase==="wait"){
     o.facing=Math.sign(t.x-o.x)||o.facing;
     if(humanFighter(o)&&fighterInput(o).down)s.downAt=s.age;
-    if(s.age>=fatality.SLAM&&s.age-dt<fatality.SLAM){startCombatSound("finishHim").duck=.7;startCombatSound("terminalo");screenShake=16;}
+    if(s.age>=fatality.SLAM&&s.age-dt<fatality.SLAM){startCombatSound("finishHim").duck=.5;startCombatSound("terminalo");screenShake=16;}
     if(s.queued&&s.age>=fatality.OPEN)performFinisher(true);
     else if(s.age>=s.cpuAt&&t.grounded)performFinisher(Math.random()<.5);
     else if(s.age>=fatality.WAIT){s.phase="skip";}
