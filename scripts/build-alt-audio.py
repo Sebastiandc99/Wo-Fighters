@@ -46,15 +46,18 @@ def mix(length,*layers):
     for at,gain,x in layers:
         i=int(at*RATE);x=x[:max(0,len(out)-i)];out[i:i+len(x)]+=x*gain
     return out
-def write(name,x,drive=1.6):
+def write(name,x,drive=1.6,version=1):
     x=np.tanh(x/np.abs(x).max()*drive);x=fade(x*.84/np.abs(x).max(),.001,.05)
-    target=ROOT/'assets'/f'wo-{name}-v1.mp3'
+    target=ROOT/'assets'/f'wo-{name}-v{version}.mp3'
     subprocess.run(['ffmpeg','-y','-v','error','-f','f32le','-ar',str(RATE),'-ac','1','-i','-','-codec:a','libmp3lame','-b:a','112k',str(target)],input=x.astype('<f4').tobytes(),check=True)
     print(f'{name}: {len(x)/RATE:.2f} s, RMS {20*np.log10(np.sqrt(np.mean(x*x))):.1f} dB')
 
-# Ángel: the sling whips upwards, its chain runs and the hook locks.
-write('altAngel',mix(.78,(0,.9,whoosh(.42,350,3200,.6)),(0,.75,clip('wo-safetyChain-v1.wav',0,.5,1.25)),
-    (.30,.8,ring(.45,[640,1015,1710,2630],9)),(.30,.6,thump(.2,150,60,16))))
+# Ángel: the sling runs out, two tons of steel stop dead, then the ball sweeps past.
+def groan(length):
+    # Loaded sling: slow, detuned creaks.
+    t=seconds(length);return sum(np.sin(2*np.pi*f*t*(1+.05*np.sin(2*np.pi*5.3*t+i)))/(1+i) for i,f in enumerate((92,139,231,377)))*(.55+.45*np.sin(2*np.pi*7*t)**2)
+write('altAngel',mix(1.25,(0,.75,clip('wo-safetyChain-v1.wav',0,.34,.8)),(0,.6,whoosh(.24,220,2400,.85)),(.19,1.0,thump(.40,120,34,8)),(.19,.45,ring(.6,[212,347,561,903,1460],6)),
+    (.26,.95,whoosh(.92,90,900,.42)),(.30,.40,whoosh(.80,900,3600,.45)),(.24,.30,fade(groan(.9),.08,.3))),version=2)
 # Primitivo: cloth strains and joints crack on the three squeezes of the hug.
 def squeeze(pitch):return mix(.24,(0,.9,thump(.24,pitch,48,14)),(.01,.65,noise(.05,900,5200)*np.exp(-seconds(.05)*70)),(.045,.5,noise(.04,1200,6000)*np.exp(-seconds(.04)*90)))
 strain=noise(.95,140,900)*(.35+.65*np.abs(np.sin(seconds(.95)*np.pi*3.5)))*np.linspace(.3,1,int(.95*RATE))

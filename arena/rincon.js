@@ -110,12 +110,10 @@ window.rinconArena = (() => {
     if(scene>=0)return scene;
     if(frame.concrete || f.safetyHold>0 || f.knockdown) return 3;
     if(f.action==='roll')return f.kind==='tren'?0:11;
+    const crafted=craft.pose(f);
+    if(crafted>=0)return crafted;
     const hold=grapplePose(f);
     if(hold>=0)return hold;
-    if(f.action==='special'&&f.specialStyle==='alt'&&!workCinematic){
-      if(f.counterTime>0)return 9;
-      if(f.kind==='tren'&&f.specialSpawned&&actionProgress(f)<.8)return 1;
-    }
     if(workCinematic?.target===f&&workCinematic.owner.kind==='fernando'&&!f.guarding&&!workCinematic.impact){
       const pose=superShow.fernandoVictimPose(workCinematic.elapsed);if(pose)return pose;
     }

@@ -309,3 +309,22 @@ test("the quicker specials play sounds cut to the same length",()=>{
     const src=g.run(`COMBAT_AUDIO.${cue}.src`);assert.match(src,/fast/);assert.ok(fs.existsSync(path.join(__dirname,"..",src)),cue);
   }
 });
+test("Ángel's wrecking ball comes down and sweeps the stage: any distance hits, guarding stops it, a jump clears it",()=>{
+  for(const side of [1,-1])for(const gap of [90,300,620]){
+    const x=side>0?160:800,g=arena("angel","german",x,x+gap*side);g.run('held.right=true;held.left=false;player.facing=Math.sign(cpu.x-player.x)');
+    g.run(`held.right=${side>0};held.left=${side<0};performAction("special");clearHeld()`);assert.equal(g.run("player.specialStyle"),"alt");
+    let lowest=0;for(let i=0;i<240;i++){g.tick(1/120);g.run("draw()");lowest=Math.max(lowest,g.run('projectiles.find(p=>p.alt==="angel")?.y??0'));}
+    assert.ok(lowest>g.run("FLOOR")-110&&lowest<g.run("FLOOR")-60);assert.ok(g.run("cpu.health")<90,side+" "+gap);
+    g.tick(1.5);assert.equal(g.run("projectiles.length"),0);
+  }
+  const at=(before,during="")=>{const g=arena("angel","german",300,640);g.run(before);g.tick(.05);g.run('held.right=true;performAction("special");held.right=false');for(let i=0;i<260;i++){if(during)g.run(during);g.tick(1/120);}return g.run("cpu.health");};
+  assert.ok(at("held2.guard=true")>95,"guarded");assert.ok(at("held2.down=true")<90,"crouched");
+  assert.equal(at("",'{const p=projectiles.find(p=>p.alt==="angel");if(p&&p.age>.2&&cpu.x-p.x<280&&cpu.grounded&&!cpu.jumped){cpu.jumped=true;jump(cpu);}}'),100,"jumped");
+});
+test("Matías's lizard leaps and bites, and lets go; a low guard sends it back",()=>{
+  for(const guard of [false,true]){
+    const g=arena("matias","german",300,560);g.run(`held2.guard=held2.down=${guard}`);g.tick(.1);g.run('held.right=true;performAction("special");held.right=false');
+    let bitten=false;for(let i=0;i<300;i++){g.tick(1/120);g.run("draw()");bitten||=g.run('projectiles.some(p=>p.bite!==undefined)');}
+    assert.equal(bitten,!guard);assert.ok(guard?g.run("cpu.health")>95:g.run("cpu.health")<92);assert.equal(g.run("projectiles.length"),0);
+  }
+});

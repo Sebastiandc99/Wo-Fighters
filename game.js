@@ -295,7 +295,7 @@ const COMBO_PROFILES = {
 const ARCADE_STOP = {punch:.07,kick:.10,uppercut:.14,throw:.12,projectile:.085,block:.045};
 const EVADE_COOLDOWN = 1.35;
 const ALT_POWERS = {
-  angel:{name:"Eslinga ascendente",hint:"Atrapa a quien salta",damage:18,startup:.13,recovery:.42},
+  angel:{name:"Bola de demolición",hint:"Baja del cielo y barre la pantalla de lado a lado",damage:18,startup:.20,recovery:.40},
   primitivo:{name:"Abrazo de oso",hint:"Agarre que no se puede cubrir",damage:21,startup:.24,recovery:.50},
   peluche:{name:"Charco de hormigón",hint:"El rival resbala hacia él y queda para el gancho",damage:4,startup:.20,recovery:.38},
   tren:{name:"Embestida eléctrica",hint:"Cruza la pantalla de golpe",damage:16,startup:.16,recovery:.40},
@@ -303,7 +303,7 @@ const ALT_POWERS = {
   gabriel:{name:"Desvío corregido",hint:"Contraataca si te pegan",damage:20,startup:.05,recovery:.62},
   fernando:{name:"Cortina de humo",hint:"Oculta y borra proyectiles",damage:9,startup:.16,recovery:.34},
   german:{name:"Cartel STOP",hint:"Devuelve proyectiles",damage:14,startup:.08,recovery:.52},
-  matias:{name:"Lagartija rastreadora",hint:"Camina por el suelo",damage:15,startup:.20,recovery:.38},
+  matias:{name:"Lagartija rastreadora",hint:"Corre por el suelo, salta y muerde",damage:15,startup:.20,recovery:.38},
   dario:{name:"Exceso de equipaje",hint:"La valija va y vuelve: pega dos veces",damage:20,startup:.20,recovery:.42}
 };
 // Forward + punch. It opens the same routes as a punch, so combos stay intact.
@@ -477,7 +477,7 @@ const COMBAT_AUDIO = {
   bodyFall: {src:"assets/wo-bodyThud-v2.wav",volume:1.15,start:0,loop:false},
   critical: {src: "assets/jairo-critical-v1.mp3", volume: .8, start: 0, end: .95, loop: false},
   // Second powers of the 3D edition (scripts/build-alt-audio.py).
-  ...Object.fromEntries(["altAngel","altPrimitivo","altPeluche","altPelucheHit","altGabriel","altGabrielHit","altFernando","altGerman","altGermanBack","altMatias","altDario","altDarioHit","radioCall"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="radioCall"?.5:["altAngel","altGerman","altGermanBack","altFernando"].includes(name)?1.2:.9,start:0,loop:false}])),
+  ...Object.fromEntries(["altAngel","altPrimitivo","altPeluche","altPelucheHit","altGabriel","altGabrielHit","altFernando","altGerman","altGermanBack","altMatias","altDario","altDarioHit","radioCall"].map(name=>[name,{src:"assets/wo-"+name+(name==="altAngel"?"-v2.mp3":"-v1.mp3"),volume:name==="radioCall"?.5:["altAngel","altGerman","altGermanBack","altFernando"].includes(name)?1.2:.9,start:0,loop:false}])),
   // Explosions of the special powers (scripts/build-super-audio.py).
   ...Object.fromEntries(["superCharge","superFire","superCrush","superTech","superToxic","powerHit"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="powerHit"?.6:name==="superCharge"?.85:1,start:0,loop:false}])),
   // Finishing stage and fatalities (scripts/build-fatality-audio.py).
@@ -1869,7 +1869,7 @@ function attack(f, type, chainStep=null, forcedToken=null, bufferedDown=null) {
   const wantsForward = f.bufferForward ?? (humanFighter(f) && fighterInput(f) ? forwardHeld(f) : false);
   f.bufferForward = undefined;
   const alt = arcadeFighter(f) && type === "special" && !workSuper && (humanFighter(f) ? wantsForward
-    : !!f.forceAlt || !["angel","primitivo","gabriel","fernando","german"].includes(f.kind) && Math.random() < .35);
+    : !!f.forceAlt || !["primitivo","gabriel","fernando","german"].includes(f.kind) && Math.random() < .35);
   const signature = arcadeFighter(f) && type === "punch" && token === "F" && !chainStep && f.grounded;
   const crash = f.kind === "jairo" && type === "special" && (humanFighter(f) ? fighterInput(f).down : f.power >= 45 && Math.random() < .45);
   const cost = type === "special" ? (workFighter ? workSuper ? 100 : 30 : crash ? 45 : 35) : type === "slam" ? 30 : 0;
@@ -2388,6 +2388,7 @@ function dustBurst(x, y, count) {
       vy: -20 - Math.random() * 75,
       gravity: 105,
       life: .28 + Math.random() * .22,
+      dust: true,
       color: Math.random() > .5 ? "#d7b26c" : "#7f6844",
       size: 3 + Math.random() * 7
     });
@@ -2491,6 +2492,7 @@ function drawEffect(effect) {
     ctx.lineWidth = 6;ctx.strokeStyle = "#0a0d18";ctx.strokeText(effect.text, 0, 0);ctx.fillStyle = effect.color;ctx.fillText(effect.text, 0, 0);ctx.restore();return;
   }
   if (edition && effect.type === "impact") { drawHitSpark(effect); return; }
+  if (edition && (effect.type === "ring" || effect.type === "ground")) { craft.wave(effect); return; }
   const age = 1 - effect.life / effect.maxLife;
   const radius = effect.radius * (.15 + smoothstep(age) * .85);
   ctx.save();
@@ -2638,7 +2640,7 @@ function draw() {
   }
 
   ctx.translate(-cameraX, 0);
-  if(edition){edition.shadows();drawFloorScars();drawFinisher(false);projectiles.forEach(p=>{if(p.style==="alt"&&["peluche","linares"].includes(p.alt))drawAlt(p);});}
+  if(edition){edition.shadows();drawFloorScars();drawFinisher(false);projectiles.forEach(p=>{if(p.style==="alt")craft.draw(p,false);});craft.hug(false);}
   drawShadow(player);
   drawShadow(cpu);
   afterimages.forEach(drawAfterimage);
@@ -2648,8 +2650,8 @@ function draw() {
     drawFighter(rivalOf(bus.owner));projectiles.forEach(p=>{if(p.style==="personnelBus")drawPersonnelBus(p);});drawFighter(bus.owner);
   }
   else if(player.x<=cpu.x){drawFighter(player);drawFighter(cpu);}else{drawFighter(cpu);drawFighter(player);}
-  if(edition)drawFinisher(true);
-  projectiles.forEach(p => { if(p.style==="alt"){if(!["peluche","linares"].includes(p.alt))drawAlt(p);return;} if(edition&&p.style==="personnelBus")return; drawProjectileTrail(p); drawProjectile(p); });
+  if(edition){craft.hands();drawFinisher(true);}
+  projectiles.forEach(p => { if(p.style==="alt"){craft.draw(p,true);return;} if(edition&&p.style==="personnelBus")return; drawProjectileTrail(p); drawProjectile(p); });
   particles.forEach(drawParticle);
   effects.forEach(drawEffect);
   if(edition&&!workCinematic)drawSuperBlasts();
@@ -2812,6 +2814,7 @@ function fighterMotion(f) {
     return motion;
   }
   if (grapple && (f === grapple.owner || f === grapple.target)) return grappleMotion(f, motion);
+  if (edition && craft.motion(f, motion)) return motion;
   if (f.knockdown) {
     const fall = f.knockdown;
     const tilt = fall.phase === "air" ? smoothstep(fall.age / .32)
@@ -3002,7 +3005,7 @@ function drawMotionLines(f, motion) {
     }
   }
 
-  if (f.action === "special" && progress > .1 && progress < .72) {
+  if (!edition && f.action === "special" && progress > .1 && progress < .72) {
     ctx.save();
     ctx.globalAlpha = .34;
     ctx.strokeStyle = f.kind === "blotta" || f.kind === "marechal" ? "#69dbff" : f.kind === "tunki" ? "#ff88ce" : "#ffbf3d";
@@ -3321,7 +3324,7 @@ function drawFighter(f) {
   if(f.safetyHold>0)drawSafetyRestraint(f,frame,true);
   drawSpriteFrame(frame, opacity,false,f);
   if(workCinematic?.owner.kind==="matias" && workCinematic.target===f)drawAttachedLizards(frame,workCinematic);
-  if(f.kind==="angel" && f.action==="special" && !workCinematic) drawLowerLoadCue(f,frame);
+  if(f.kind==="angel" && f.action==="special" && f.specialStyle!=="alt" && !workCinematic) drawLowerLoadCue(f,frame);
   if(f.kind === "galante") drawGalanteProps(f, frame, opacity);
   if(f.kind === "paula") drawWaterCharge(f);
   if(f.kind === "peluche") drawConcreteCharge(f);
@@ -3481,8 +3484,10 @@ function drawParticle(p) {
   const y = lerp(p.prevY ?? p.y, p.y, renderAlpha);
   ctx.globalAlpha = Math.min(1, p.life * 4);
   ctx.fillStyle = p.color;
+  if (edition && (p.dust || p.debris) && craft.grit(p, x, y)) { ctx.restore(); return; }
   if (p.smoke) {
     const age = 1 - p.life / p.maxLife;
+    if (edition && craft.haze(p, x, y, age)) { ctx.restore(); return; }
     ctx.globalAlpha = Math.min(1, p.life * 4) * .72;
     const radius = p.size * (.6 + age * .8);
     ctx.beginPath();
@@ -5156,7 +5161,7 @@ function drawVoltaic(p) {
   drawElectricArc(x-p.direction*length,p.y,x+p.direction*12,p.y,p.age,5);
 }
 function drawVoltaicCharge(f,frame) {
-  if(f.action!=='special' || f.specialSpawned || workCinematic)return;
+  if(f.action!=='special' || f.specialSpawned || workCinematic || f.specialStyle==='alt')return;
   const t=f.actionDuration-f.actionTime,q=Math.min(1,t/f.moveSpec.startup),x=frame.x+f.facing*20,y=frame.y-118;
   ctx.save();const glow=ctx.createRadialGradient(x,y,1,x,y,34);glow.addColorStop(0,'#ffffff');glow.addColorStop(.22,'#9cfaff');glow.addColorStop(1,'rgba(20,120,255,0)');
   ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,10+24*q,0,Math.PI*2);ctx.fill();ctx.restore();
@@ -5277,7 +5282,7 @@ function drawConcrete(p) {
   }ctx.restore();
 }
 function drawConcreteCharge(f) {
-  if(f.action!=='special' || f.specialSpawned || workCinematic)return;
+  if(f.action!=='special' || f.specialSpawned || workCinematic || f.specialStyle==='alt')return;
   const t=Math.min(1,(f.actionDuration-f.actionTime)/f.moveSpec.startup);
   drawWorkProp('concrete',f.x-f.facing*37,f.y-104,18+32*t,-.1,f.facing);
 }
@@ -6325,7 +6330,7 @@ function grappleBody(g) {
   let pose;
   if(g.bear){
     const pull=smoothstep(p/.16),throwAway=smoothstep((p-.90)/.10),shake=Math.sin(g.age*44)*Math.max(0,1-(g.age*7%1)*2.2);
-    pose={x:lerp(H*.60,H*.40,pull)+throwAway*H*.22+shake*2.5,y:h*.5+h*.13*pull+shake*1.5,turn:.04*shake+throwAway*.35};
+    pose={x:lerp(H*.58,H*.27,pull)+throwAway*H*.32+shake*2.5,y:h*.5+h*.13*pull+shake*1.5,turn:.04*shake+throwAway*.35};
   }else{
     const hold={x:H*.50+Math.sin(g.age*46)*1.6,y:h*.5,turn:-.10},top={x:H*.10,y:H*1.09+h*.12,turn:Math.PI/2},floor={x:H*.72,y:h*.15,turn:Math.PI/2};
     if(p<GRAB_LIFT){const q=smoothstep(p/.12);pose=mix({x:Math.max(H*.50,Math.abs(g.startX-o.x)),y:h*.5,turn:0},hold,q);}
@@ -6340,6 +6345,7 @@ function grappleBody(g) {
 function grappleMotion(f,motion) {
   const g=grapple,b=grappleBody(g),d=g.owner.facing;
   if(f===g.target){
+    if(g.bear){const q=(1-(g.age*7%1))**2*smoothstep(b.p/.16);motion.scaleX=1-.13*q;motion.scaleY=1+.06*q;}
     // Sprites turn around their feet; move them so the body turns around its centre.
     motion.rotation=b.turn;motion.dx=b.x-f.x-Math.sin(b.turn)*b.half;motion.dy=b.y-f.y+Math.cos(b.turn)*b.half;
     return motion;
@@ -6357,6 +6363,7 @@ function grapplePose(f) {
     const p=grapple.age/grapple.duration;
     return p<GRAB_LIFT+.08?4:p<GRAB_SLAM+.06?12:p<.98?4:8;
   }
+  if(grapple&&f===grapple.owner)return 4;
   if(f.action!=="grab")return -1;
   if(f.attackLanded&&!grapple)return f.grabBear?4:f.actionTime>.10?8:0;
   const progress=actionProgress(f);
@@ -6375,16 +6382,20 @@ function launchAlt(f) {
   const d=f.facing,base={owner:f,style:"alt",alt:f.kind,age:0,life:2,x:f.x,y:FLOOR-100,prevX:f.x,prevY:FLOOR-100,vx:0,vy:0,spin:0,prevSpin:0,
     direction:d,originX:f.x,radius:26,damage:ALT_POWERS[f.kind].damage,contactDone:false};
   const add=extra=>projectiles.push({...base,...extra});
-  if(f.kind==="angel"){add({x:f.x+d*78,life:.62});startCombatSound("altAngel");}
+  if(f.kind==="angel"){
+    for(const p of projectiles)if(p.style==="alt"&&p.alt==="angel"&&p.owner===f)p.life=0;
+    const x=Math.max(STAGE_LEFT+30,Math.min(STAGE_RIGHT-30,f.x+d*66));
+    add({x,prevX:x,y:-90,prevY:-90,life:3,lean:0,swing:0});startCombatSound("altAngel");
+  }
   if(f.kind==="peluche"){
     for(const p of projectiles)if(p.style==="alt"&&p.alt==="peluche"&&p.owner===f)p.life=Math.min(p.life,.2);
     add({x:Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,f.x+d*185)),life:5.2});startCombatSound("altPeluche");
   }
   if(f.kind==="tren"){add({life:.34});f.invuln=Math.max(f.invuln,.08);startCombatSound("altTren");}
-  if(f.kind==="linares"){add({life:.52});startCombatSound("altLinares");screenShake=Math.max(screenShake,6);}
+  if(f.kind==="linares"){add({life:.86});startCombatSound("altLinares");screenShake=Math.max(screenShake,6);}
   if(f.kind==="fernando"){add({life:3.6});smokeBurst(f.x,FLOOR-80,26);startCombatSound("altFernando");}
   if(f.kind==="german"){add({x:f.x+d*58,life:.60});startCombatSound("altGerman");}
-  if(f.kind==="matias"){add({x:f.x+d*60,y:FLOOR-14,vx:d*330,life:3.4,radius:22});startCombatSound("altMatias");}
+  if(f.kind==="matias"){add({x:f.x+d*66,y:FLOOR-14,prevX:f.x+d*66,prevY:FLOOR-14,vx:d*390,life:3.4,radius:22});startCombatSound("altMatias");}
   if(f.kind==="dario"){
     for(const p of projectiles)if(p.style==="alt"&&p.alt==="dario"&&p.owner===f)p.life=Math.min(p.life,.2);
     add({x:f.x+d*46,y:FLOOR-112,prevY:FLOOR-112,vx:d*900,life:3.2,closed:true,items:[],trail:[],struck:false});startCombatSound("altDario");
@@ -6403,9 +6414,7 @@ function updateAlt(p,dt) {
     if(touchable&&near(24)&&powerBox(t).top<p.y+20&&powerBox(t).bottom>p.y-20){gone();altHit(o,p.damage,{direction:p.direction,sourceX:p.x,y:p.y});}
     return;
   }
-  if(p.alt==="angel"&&!p.contactDone&&p.age<.36&&touchable&&near(52)){
-    p.contactDone=true;if(altHit(o,p.damage*(t.grounded?.75:1.15),{launch:true,overhead:false}))t.vy=-760;
-  }
+  if(p.alt==="angel")sweepBall(p,dt,o,t,touchable,gone);
   if(p.alt==="peluche"&&!p.contactDone&&p.age>.22&&touchable&&t.grounded&&!t.knockdown&&!t.slide&&(near(62)||p.age<.7&&(t.x-p.originX)*p.direction>0&&(p.x-t.x)*p.direction>0)){
     // Like an ice floor: the rival loses their footing and glides to the owner.
     p.contactDone=true;p.life=Math.min(p.life,1.5);
@@ -6416,11 +6425,11 @@ function updateAlt(p,dt) {
     if(!p.contactDone)o.vx=p.direction*1050;
     p.x=o.x;if(Math.floor(p.age*40)%2)addAfterimage(o);
     if(!p.contactDone&&touchable&&near(34)&&Math.abs(t.y-o.y)<120){
-      p.contactDone=true;o.vx=p.direction*90;
+      p.contactDone=true;p.whack=p.age;o.vx=p.direction*90;
       if(altHit(o,p.damage,{knock:330}))electrify(t,.8);
     }
   }
-  if(p.alt==="linares"&&!p.contactDone&&touchable){
+  if(p.alt==="linares"&&!p.contactDone&&touchable&&p.age<.52){
     const reach=p.age*780;
     if(t.y>FLOOR-26&&Math.abs(Math.abs(t.x-p.originX)-reach)<46){
       p.contactDone=true;if(altHit(o,p.damage,{low:true,direction:Math.sign(t.x-p.originX)||1,knock:180,lift:-190}))electrify(t,.9);
@@ -6440,17 +6449,49 @@ function updateAlt(p,dt) {
       const front=Number.isFinite(q.x)?q.x:q.originX+q.direction*(q.age||0)*900;
       if(Math.abs(front-p.x)>96)continue;
       stopCombatSound(q.sound);projectiles.splice(i,1);
-      projectiles.push({...p,alt:"stop",age:0,life:1.6,vx:p.direction*900,y:FLOOR-110,damage:Math.max(12,q.damage||20),contactDone:false,radius:20});
+      p.whack=p.age;
+      projectiles.push({...p,alt:"stop",whack:undefined,age:0,life:1.6,vx:p.direction*900,y:FLOOR-110,damage:Math.max(12,q.damage||20),contactDone:false,radius:20});
       addEffect("impact",p.x,FLOOR-110,"#ff6b6b",60,.3);floatText("¡DEVUELTO!",o.x,FLOOR-215,"#ffd0c8");startCombatSound("altGermanBack");
     }
-    if(!p.contactDone&&touchable&&p.age>.02&&near(20)&&(t.x-o.x)*p.direction>0&&Math.abs(t.y-FLOOR)<90){p.contactDone=true;altHit(o,p.damage,{knock:420});}
+    if(!p.contactDone&&touchable&&p.age>.02&&near(20)&&(t.x-o.x)*p.direction>0&&Math.abs(t.y-FLOOR)<90){p.contactDone=true;p.life=Math.max(p.life,.30);altHit(o,p.damage,{knock:420});}
   }
   if(p.alt==="matias"){
+    if(p.bite!==undefined){p.x=t.x;p.y=t.y-60;return;} // hangs from the rival until it lets go
     p.x+=p.vx*dt;
     if(p.x<STAGE_LEFT||p.x>STAGE_RIGHT){gone();return;}
-    if(touchable&&t.y>FLOOR-34&&near(20)){gone();altHit(o,p.damage,{low:true,direction:p.direction,sourceX:p.x,knock:120});}
+    // It gallops along the floor and jumps at the legs when it is close enough.
+    const gap=(t.x-p.x)*p.direction;
+    if(!p.leapt&&!p.contactDone&&gap>0&&gap<104){p.leapt=true;p.vy=-330;}
+    if(p.leapt){p.vy+=1250*dt;p.y=Math.min(FLOOR-14,p.y+p.vy*dt);}
+    if(!p.contactDone&&touchable&&t.y>FLOOR-60&&near(16)){
+      p.contactDone=true;
+      if(altHit(o,p.damage,{low:true,direction:p.direction,sourceX:p.x,knock:120})){p.bite=p.age;p.victim=t;p.life=.52;}
+      else{p.vx*=-.35;p.vy=-190;p.life=.4;}
+    }
   }
   if(p.alt==="dario")updateLuggage(p,dt,o,t,touchable,gone);
+}
+// A crane lowers its ball beside Ángel and drags it across the stage. The ball
+// hangs behind the hook, bounces back after the blow and is then hoisted away.
+const BALL_DROP=.20,BALL_HEIGHT=88;
+function sweepBall(p,dt,o,t,touchable,gone) {
+  const d=p.direction,rest=FLOOR-BALL_HEIGHT;
+  if(p.age<BALL_DROP)p.y=lerp(-90,rest,(p.age/BALL_DROP)**1.5);
+  else if(p.leaving===undefined){
+    if(!p.landed){p.landed=true;p.stretch=1;screenShake=Math.max(screenShake,3);dustBurst(p.x,FLOOR,8);}
+    p.y=rest+Math.sin((p.age-BALL_DROP)*26)*7*Math.exp(-(p.age-BALL_DROP)*9);
+    p.vx+=(d*(p.contactDone?-90:830)-p.vx)*(1-Math.exp(-(p.contactDone?16:9)*dt));
+  }else{p.vx*=Math.exp(-2.5*dt);p.vy-=1500*dt;p.y+=p.vy*dt;if(p.y<-120){gone();return;}}
+  p.x+=p.vx*dt;
+  // Lean of the sling: a damped pendulum pushed by the acceleration of the hook.
+  const push=p.age<BALL_DROP?0:p.contactDone?-d*.20*Math.exp(-(p.age-p.struckAt)*3):p.leaving===undefined?d*.20:0;
+  p.swing+=((push-p.lean)*95-p.swing*7)*dt;p.lean+=p.swing*dt;
+  if(p.leaving===undefined&&(p.contactDone?p.age-p.struckAt>.34:p.x<STAGE_LEFT+20||p.x>STAGE_RIGHT-20)){p.leaving=p.age;p.vy=0;}
+  if(p.contactDone||p.leaving!==undefined||!touchable||p.age<BALL_DROP*.7)return;
+  const box={left:Math.min(p.prevX,p.x)-44,right:Math.max(p.prevX,p.x)+44,top:p.y-38,bottom:p.y+46};
+  if(!overlaps(box,powerBox(t))||(t.x-p.x)*d<-40)return;
+  p.contactDone=true;p.struckAt=p.age;p.hitX=p.x+d*44;p.hitY=p.y;p.swing=-d*2.4;
+  if(altHit(o,p.damage,{launch:true,knock:420,sourceX:p.x,direction:d,x:p.hitX,y:p.y}))screenShake=Math.max(screenShake,11);
 }
 // The case flies out, turns in the air and comes back to Darío's hands. Each
 // way can hit once; the second hit brings the rival closer to him.
@@ -6481,66 +6522,6 @@ function updateLuggage(p,dt,o,t,touchable,gone) {
   burst();floatText("¡EXCESO DE EQUIPAJE!",t.x,FLOOR-215,"#ffc48a",22);screenShake=Math.max(screenShake,7);
   if(!t.knockdown&&!t.safetyHold&&!t.concreteHold)beginKnockdown(t,way*150);
 }
-// Wet concrete poured along the floor, glossy like ice.
-function drawSlick(p,x,t,d,fade) {
-  const run=smoothstep(t/.24),start=p.originX+d*34,front=lerp(start,x+d*74,run),slider=fighters.find(f=>f.slide&&f.slide.owner===p.owner);
-  // While someone slides, the slick reaches the owner's feet.
-  const back=slider?p.owner.x+Math.sign(slider.x-p.owner.x)*26:start,left=Math.min(back,front),right=Math.max(back,front),y=FLOOR+4,w=right-left;
-  if(w<4)return;
-  const band=(grow,h)=>{
-    ctx.beginPath();ctx.moveTo(left-grow,y);
-    for(let i=0;i<=12;i++){const q=i/12;ctx.lineTo(left-grow+(w+grow*2)*q,y-(h+Math.sin(q*17+p.originX)*1.6)*Math.sin(Math.PI*Math.min(1,.12+q*.84)));}
-    for(let i=12;i>=0;i--){const q=i/12;ctx.lineTo(left-grow+(w+grow*2)*q,y+(h*1.25+Math.sin(q*13+p.originX*2)*2.4)*Math.sin(Math.PI*Math.min(1,.12+q*.84)));}
-    ctx.closePath();ctx.fill();
-  };
-  ctx.fillStyle="#4c5250";band(9,9);
-  const g=ctx.createLinearGradient(0,y-9,0,y+12);g.addColorStop(0,"#f3f6f2");g.addColorStop(.35,"#b6bdb8");g.addColorStop(1,"#7f8783");ctx.fillStyle=g;band(2,7);
-  ctx.save();ctx.globalAlpha=fade*.85;ctx.strokeStyle="#ffffff";ctx.lineCap="round";ctx.lineWidth=2.2;
-  for(let i=0;i<7;i++){const q=(i*.37+t*.16)%1,gx=left+w*q,l=12+i%3*11;ctx.globalAlpha=fade*.8*Math.sin(Math.PI*q);ctx.beginPath();ctx.moveTo(gx,y-3+i%3*4);ctx.lineTo(Math.min(right,gx+l),y-3+i%3*4);ctx.stroke();}
-  ctx.restore();
-  if(t<.36){ // the jet leaves the hands and hugs the floor
-    const hx=p.originX+d*52,hy=FLOOR-bodyHeight(p.owner)*.70;ctx.lineCap="round";
-    for(const [width,color] of [[17,"#6f7773"],[12,"#b9c0bb"],[5,"#eef1ec"]]){
-      ctx.globalAlpha=fade*Math.min(1,(.36-t)*9);ctx.strokeStyle=color;ctx.lineWidth=width+Math.sin(t*60)*1.5;ctx.beginPath();ctx.moveTo(hx,hy);ctx.quadraticCurveTo(hx+d*50,hy+8,lerp(hx+d*30,front-d*20,.6),y-4);ctx.stroke();
-    }
-    ctx.fillStyle="#d7dcd6";for(let i=0;i<9;i++){const u=(t*5+i*.21)%1;ctx.globalAlpha=fade*(1-u);ctx.beginPath();ctx.arc(front+Math.sin(i*5)*26,y-u*44+u*u*20,3+i%3,0,Math.PI*2);ctx.fill();}
-  }
-}
-function drawAlt(p) {
-  const x=lerp(p.prevX,p.x,renderAlpha),t=p.age,d=p.direction,fade=Math.min(1,p.life*5);
-  ctx.save();ctx.globalAlpha=fade;
-  if(p.alt==="angel"){
-    const rise=smoothstep(t/.3),y=FLOOR-40-225*rise;
-    ctx.strokeStyle="#26303c";ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x,-200);ctx.lineTo(x,y-48);ctx.stroke();
-    ctx.strokeStyle="#d9e6f2";ctx.lineWidth=2.5;ctx.stroke();
-    ctx.strokeStyle="#ff9f1c";ctx.lineWidth=8;ctx.beginPath();ctx.ellipse(x,y,42,52,0,0,Math.PI*2);ctx.stroke();
-    ctx.strokeStyle="#ffe08a";ctx.lineWidth=2;ctx.stroke();
-    edition.prop("hook",x,y-38,34,0,1,fade);
-  }else if(p.alt==="peluche"){
-    drawSlick(p,x,t,d,fade);
-  }else if(p.alt==="tren"){
-    for(let i=0;i<3;i++)drawElectricArc(p.originX,FLOOR-60-i*45,x+d*30,FLOOR-70-i*35,t+i,2,i);
-    electricity.orb(x+d*36,FLOOR-104,t,30);
-  }else if(p.alt==="linares"){
-    const r=t*780;
-    for(const s of [-1,1])for(let i=0;i<4;i++){const a=x+s*Math.max(0,r-i*26);drawElectricArc(a,FLOOR,a+s*12,FLOOR-(62-i*13),t+i*.1,2.4,i+s);}
-    for(const s of [-1,1]){const a=x+s*r;electricity.floor(a,fade,120);drawElectricArc(x+s*Math.max(0,r-210),FLOOR+2,a,FLOOR+2,t,6,s+9);}
-  }else if(p.alt==="german"||p.alt==="stop"){
-    const y=FLOOR-112;ctx.translate(x,y);
-    if(p.alt==="stop")ctx.rotate(p.spin*d);else{const s=smoothstep(t/.09);ctx.scale(s,s);ctx.fillStyle="#c9d2da";ctx.fillRect(-4,30,8,84);}
-    drawStopSign(p.alt==="stop"?25:39);
-  }else if(p.alt==="matias"){
-    edition.prop("lizard",x,FLOOR-10,92,Math.sin(t*26)*.07*d,d,fade,.5);
-  }else if(p.alt==="dario"){
-    luggage.draw(p,x,lerp(p.prevY,p.y,renderAlpha),fade);
-  }
-  ctx.restore();
-}
-function drawStopSign(r) {
-  const octagon=k=>{ctx.beginPath();for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;ctx.lineTo(Math.cos(a)*k,Math.sin(a)*k);}ctx.closePath();};
-  ctx.fillStyle="#fff";octagon(r);ctx.fill();ctx.fillStyle="#d81f2a";octagon(r*.9);ctx.fill();
-  ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="900 "+Math.round(r*.62)+"px Arial, sans-serif";ctx.fillText("STOP",0,1);
-}
 // Gabriel's stance: being touched during it cancels the blow and answers it.
 function counterStance(target,attacker,contact) {
   if(target.kind!=="gabriel"||!target.counterTime||target.action!=="special"||contact.super||contact.unblockable)return false;
@@ -6551,8 +6532,10 @@ function counterStance(target,attacker,contact) {
     target.facing=Math.sign(attacker.x-target.x)||target.facing;
     attacker.invuln=0;attacker.guarding=false;
     altHit(target,ALT_POWERS.gabriel.damage,{launch:true,unblockable:true,sound:"altGabrielHit"});
-    target.action="punch";target.moveSpec={startup:.01,active:.12,recovery:.18,pose:1,reach:110};
-    target.actionDuration=target.actionTime=.31;target.attackLanded=true;
+    target.action="punch";target.moveSpec={startup:.01,active:.12,recovery:.27,pose:1,reach:110};
+    target.actionDuration=target.actionTime=.40;target.attackLanded=true;
+    projectiles.push({owner:target,style:"alt",alt:"gabriel",age:0,life:.40,x:target.x,y:FLOOR-100,prevX:target.x,prevY:FLOOR-100,vx:0,vy:0,spin:0,prevSpin:0,
+      direction:target.facing,originX:target.x,hitX:attacker.x,radius:0,damage:0,contactDone:true});
   }
   return true;
 }

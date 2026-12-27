@@ -59,7 +59,7 @@ function game(sourcePath = path.join(__dirname, "..", "game.js"),{arena3d=false}
     },
     performance: { now: () => 0 }, requestAnimationFrame() {}, setTimeout() {}, console, URL
   });
-  if(arena3d)for(const file of ["rincon.js","electric.js","supers.js","luggage.js","fatality.js","versus.js"])vm.runInContext(fs.readFileSync(path.join(__dirname,"..","arena",file),"utf8"),sandbox);
+  if(arena3d)for(const file of ["rincon.js","electric.js","supers.js","props.js","alts.js","luggage.js","fatality.js","versus.js"])vm.runInContext(fs.readFileSync(path.join(__dirname,"..","arena",file),"utf8"),sandbox);
   vm.runInContext(fs.readFileSync(sourcePath, "utf8"), sandbox);
   const run = code => vm.runInContext(code, sandbox);
   run('muted = true; aiEnabled = false; startGame("sergio"); state = "playing";');
