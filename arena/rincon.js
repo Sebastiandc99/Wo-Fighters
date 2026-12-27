@@ -103,6 +103,8 @@ window.rinconArena = (() => {
   }
 
   function poseOf(f,frame) {
+    const scene=fatality.ownerPose(f);
+    if(scene>=0)return scene;
     if(frame.concrete || f.safetyHold>0 || f.knockdown) return 3;
     if(f.action==='roll')return f.kind==='tren'?0:11;
     const hold=grapplePose(f);
@@ -124,7 +126,8 @@ window.rinconArena = (() => {
     if(frame.pose===20 || frame.pose===21 || state==='intro' && introElapsed<.62) return 15;
     if(f.action==='special') return actionProgress(f)<.13?9:actionProgress(f)>.84?0:4;
     if(f.guarding || f.action==='block')return f.crouching?8:9;
-    if(f.action==='hit')return 3;
+    // Hit while ducking: the body folds on the floor before it is thrown back.
+    if(f.action==='hit')return f.hitLow&&f.actionDuration-f.actionTime<.11?8:3;
     if(f.action==='kick'||f.action==='punch'||f.action==='uppercut'){
       const m=f.moveSpec, t=f.actionDuration-f.actionTime;
       if(m && t<m.startup*.63)return f.action==='uppercut'||f.lowAttack?8:f.grounded?0:10;

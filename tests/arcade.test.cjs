@@ -108,7 +108,7 @@ test("the deciding K.O. opens a finisher; each one ends the match cleanly",()=>{
   }
 });
 test("ignoring the finisher prompt still ends in a fall",()=>{
-  const g=arena();g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(4);
+  const g=arena();g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(7.5);
   assert.equal(g.run("state"),"finished");assert.equal(g.run("finisher"),null);assert.ok(g.run("!!cpu.knockdown"));
 });
 test("a jab K.O. in an early round knocks the loser down and starts the next round",()=>{
@@ -193,4 +193,53 @@ test("a power that holds the rival hurts less and the cable hurts more",()=>{
   const damage=(kind,rival="angel")=>{const g=arena(kind,rival,300,480);g.run('attack(player,"special")');let held=0;for(let i=0;i<320;i++){g.tick(1/120);held+=g.run("cpu.safetyHold>0")?1/120:0;g.run("i%9||draw()".replace("i",i));}return [100-g.run("cpu.health"),held];};
   const [chain,held]=damage("german"),[cable]=damage("linares"),[bolt]=damage("tren");
   assert.ok(chain<bolt*.5&&held>1.8&&held<2.1);assert.ok(cable>bolt*1.12&&cable<bolt*1.3);
+});
+
+test("down plus power at the finishing stage plays every fatality to a clean end, with and without blood",()=>{
+  for(const kind of KINDS)for(const blood of [true,false]){
+    const g=arena(kind,kind==="tren"?"angel":"tren",400,470);
+    g.run(`fatality.setBlood(${blood});match.playerWins=1;cpu.health=1;attack(player,"punch")`);g.tick(.4);
+    g.run('held.down=true;performAction("special");held.down=false');
+    assert.equal(g.run("finisher.fatal"),true,kind);assert.equal(g.run("finisher.phase"),"act");
+    for(let i=0;i<72&&g.run("state")==="playing";i++){g.tick(.1);assert.doesNotThrow(()=>g.run("draw()"),kind);}
+    assert.equal(g.run("state"),"finished",kind);assert.equal(g.run("match.winner"),0);assert.equal(g.run("match.playerWins"),2);
+    g.tick(.5);g.run("draw()");
+    g.run('startGame("angel","tren")');assert.equal(g.run("finisher"),null);
+  }
+});
+test("letting go of down just before the power still counts as the fatality; much earlier does not",()=>{
+  for(const [wait,fatal] of [[.2,true],[1,undefined]]){
+    const g=arena("angel","tren",400,470);g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(.4);
+    g.key("KeyS");g.tick(.1);g.key("KeyS","keyup");g.tick(wait);g.run('performAction("special")');assert.equal(g.run("finisher.fatal"),fatal);
+  }
+});
+test("a super that decides the match also reaches the finishing stage",()=>{
+  for(const kind of KINDS){
+    const g=arena(kind,kind==="tren"?"angel":"tren",400,560);
+    g.run('match.playerWins=1;player.power=100;cpu.health=1;held.down=true;performAction("special");held.down=false');
+    for(let i=0;i<90&&!g.run("!!finisher");i++){g.tick(.1);g.run("draw()");}
+    assert.equal(g.run("finisher?.phase"),"wait",kind);assert.equal(g.run("state"),"playing");assert.equal(g.run("match.playerWins"),1);
+  }
+});
+test("powers reach a crouched rival who does not guard; guarding low stops them",()=>{
+  for(const kind of KINDS)for(const alt of [false,true]){
+    if(alt&&["gabriel","peluche","german","primitivo","fernando"].includes(kind))continue; // stances, floor, shield, grab and smoke
+    const gap=alt?90:200,play=guard=>{
+      const g=arena(kind,kind==="tren"?"angel":"tren",380,380+gap);
+      g.run(`held2.down=true;held2.guard=${guard}`);g.tick(.2);
+      g.run(`held.right=${alt};attack(player,"special");held.right=false`);
+      let hurt=false;for(let i=0;i<150;i++){g.tick(.02);hurt||=g.run('cpu.action==="hit"||!!cpu.knockdown');}
+      return {lost:100-g.run("cpu.health"),hurt};
+    };
+    const open=play(false),low=play(true);
+    assert.ok(open.lost>1,`${kind} ${alt} ${open.lost}`);assert.ok(open.hurt,kind);
+    assert.equal(low.hurt,false,kind);assert.ok(low.lost<open.lost,`${kind} ${alt} ${low.lost}/${open.lost}`);
+  }
+});
+test("the versus card is drawn for every fighter and ends in the round intro",()=>{
+  for(const kind of KINDS){
+    const g=arena();g.run(`startGame("${kind}","angel")`);assert.ok(g.run("vsTime")>2);
+    for(let i=0;i<8;i++){g.tick(.4);assert.doesNotThrow(()=>g.run("draw()"),kind);}
+    assert.equal(g.run("vsTime"),0);assert.equal(g.run("state"),"intro");
+  }
 });

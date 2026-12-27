@@ -479,6 +479,8 @@ const COMBAT_AUDIO = {
   ...Object.fromEntries(["altAngel","altPrimitivo","altPeluche","altPelucheHit","altTren","altLinares","altGabriel","altGabrielHit","altFernando","altGerman","altGermanBack","altMatias","altDario"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:["altAngel","altGerman","altGermanBack","altFernando"].includes(name)?1.2:.9,start:0,loop:false}])),
   // Explosions of the special powers (scripts/build-super-audio.py).
   ...Object.fromEntries(["superCharge","superFire","superThunder","superCrush","superTech","superToxic","powerHit","arcShot","arcBody","arcStorm"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="powerHit"?.6:name==="superCharge"?.85:1,start:0,loop:false}])),
+  // Finishing stage and fatalities (scripts/build-fatality-audio.py).
+  ...Object.fromEntries(["finishHim","fatalStart","fatalTitle","goreSplat","goreCrush","goreSlice","gorePeel","goreBones","goreCrunch","beastRoar","beastBurp","propeller"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:["finishHim","fatalTitle"].includes(name)?1.1:.85,start:0,loop:false}])),
   crash: {src: "assets/jairo-crash-v1.mp3", volume: .8, start: 0, end: 1.8, loop: false},
   water: {src: "assets/paula-water-v2.mp3", volume: .85, start: 0, end: 2.5, loop: false},
   dog: {src: "assets/padrino-bark-v1.wav", volume: 1.15, start: 0, end: .58},
@@ -523,6 +525,7 @@ let cpu = null;
 let fighters = [];
 let projectiles = [];
 let workCinematic = null;
+let finisher = null;         // {owner,target,phase:"wait"|"act"|"done",age,fatal}
 // Cosmetic corner cameo: its own clock never locks fighters or changes combat stats.
 const CORNER_CAMEO={duration:1.45,enter:.12,exit:.16,voiceAt:.10,cooldown:14,uppercutChance:.40,finisherChance:.25,kickChance:.15,punchChance:.08,maxMisses:6};
 let cornerCameo=null,cornerCameoCooldown=0,cornerCameoHits=0,cornerCameoShown=false;
@@ -1055,7 +1058,7 @@ function startGame(choice, opponentKind = null, keepCampaign = false) {
     playerKind: choice, cpuKind: gameMode === "versus" || online?.active ? (stats[opponentKind] ? opponentKind : opponentChoice) : keepCampaign && stats[opponentKind] ? opponentKind : opponents.includes(opponentKind) ? opponentKind : opponents[Math.floor(Math.random() * opponents.length)] };
   selectMusic();
   startRound();
-  vsTime = edition ? 1.9 : 0;
+  vsTime = edition ? versusCard.LENGTH : 0;
 }
 
 function startRound() {
@@ -1203,6 +1206,7 @@ function update(dt) {
     updateParticles(dt);
     updateAfterimages(dt);
     updateEffects(dt);
+    if (finisher?.fatal) fatality.settle(dt);
     screenShake = Math.max(0, screenShake - dt * 32);
     // The decisive blow plays in slow motion in the 3D arena.
     const bodyTime = edition && koVoice && resultElapsed < .8 && !finisher ? dt * .34 : dt;
@@ -1627,6 +1631,19 @@ function hurtBox(f) {
   return { left: f.x - width, right: f.x + width, top: f.y - height, bottom: f.y - 4 };
 }
 
+// Ducking under a power is not a defence in the 3D edition: it has to be guarded.
+function powerBox(f) {
+  const box = hurtBox(f);
+  if (edition && f.grounded && (f.crouching || f.lowAttack)) box.top = Math.min(box.top, f.y - stats[f.kind].height * FIGHTER_SCALE);
+  return box;
+}
+// The shot dips as it arrives, so it is seen landing on the crouched body.
+function dipShot(shot, target, dt) {
+  if (!edition || !target.grounded || !(target.crouching || target.lowAttack) || Math.abs(target.x - shot.x) > 330) return;
+  const goal = hurtBox(target).top + 34 * FIGHTER_SCALE;
+  if (shot.y < goal) shot.y += (goal - shot.y) * (1 - Math.exp(-17 * dt));
+}
+
 function overlaps(a, b) {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
@@ -1994,8 +2011,9 @@ function updateProjectiles(dt) {
       projectiles.splice(i, 1);
       continue;
     }
+    dipShot(p, target, dt);
     const box = { left: p.x - p.radius, right: p.x + p.radius, top: p.y - p.radius, bottom: p.y + p.radius };
-    if (!isVanished(target) && target.invuln <= 0 && overlaps(box, hurtBox(target))) {
+    if (!isVanished(target) && target.invuln <= 0 && overlaps(box, powerBox(target))) {
       stopCombatSound(p.sound);
       hit(target, p.damage, Math.sign(p.vx) * 180, 0, p.owner,
         { direction: Math.sign(p.vx), sourceX: p.x - Math.sign(p.vx) * p.radius, projectile: true, low: false, x: p.x, y: p.y });
@@ -2030,7 +2048,7 @@ function hit(target, damage, knockX, knockY, attacker, contact = {}) {
   const sourceX = contact.sourceX ?? attacker.x;
   const inFront = (sourceX - target.x) * target.facing >= 0;
   const blocking = !contact.unblockable && target.guarding && target.grounded && inFront && (!contact.low || target.crouching)
-    && (!contact.overhead || !target.crouching)
+    && (!contact.overhead || !target.crouching || edition && contact.projectile)
     && ["idle", "block"].includes(target.action);
   if(contact.attackType&&!contact.projectile)attacker.attackConnected=!blocking;
   if (blocking) {
@@ -2072,6 +2090,7 @@ function hit(target, damage, knockX, knockY, attacker, contact = {}) {
     target.vx = knockX;
     target.vy = knockY;
     target.grounded = knockY === 0 && target.y >= FLOOR;
+    target.hitLow = edition && (target.crouching || target.lowAttack);
     target.crouching = target.guarding = target.lowAttack = false;
     target.queuedAction = null;
     target.queueTime=0;
@@ -2123,7 +2142,9 @@ function finishRound(winner, reason) {
   if (gameMode === "training") { for (const f of fighters) if (f.health <= 0) f.health = 100; roundTime = ROUND_SECONDS; return; }
   if (edition && winner && reason === "K.O." && winner.health > 0) {
     const decides = (winner === player ? match.playerWins : match.cpuWins) >= 1;
-    if (decides && !finisher && !workCinematic) { beginFinisher(winner); return; }
+    // A super that decides the match plays to its end; the last stage comes after it.
+    if (decides && workCinematic) { workCinematic.finish = winner; return; }
+    if (decides && !finisher) { beginFinisher(winner); return; }
     if (finisher && !["done","skip"].includes(finisher.phase)) return;
   }
   fighters.forEach(f=>{f.safetyHold=0;f.concreteHold=0;f.concreteCoat=0;resetMeleeChain(f);f.queuedAction=null;f.queueTime=0;});
@@ -2631,7 +2652,7 @@ function draw() {
   drawCornerCameo();
   if(edition){
     drawFinisherTitle();drawVictoryQuote();drawTrainingHud();
-    if(vsTime>0&&state==="intro")drawVersus();
+    if(vsTime>0&&state==="intro")versusCard.draw(versusCard.LENGTH-vsTime);
   }
 }
 
@@ -3198,7 +3219,7 @@ function updateBoomerang(p,dt) {
   if(p.trailTime<=0){p.trail.unshift({x:p.x,y:p.y});if(p.trail.length>9)p.trail.pop();p.trailTime=.025;}
   const target=p.owner===player?cpu:player;
   const box={left:p.x-p.radius,right:p.x+p.radius,top:p.y-p.radius,bottom:p.y+p.radius};
-  if(!p.contactDone && !isVanished(target) && target.invuln<=0 && overlaps(box,hurtBox(target))){
+  if(!p.contactDone && !isVanished(target) && target.invuln<=0 && overlaps(box,powerBox(target))){
     p.contactDone=true;p.returning=true;
     hit(target,p.damage,Math.sign(p.vx)*180,0,p.owner,{direction:Math.sign(p.vx),sourceX:p.x-Math.sign(p.vx)*p.radius,projectile:true,low:false,x:p.x,y:p.y});
     burst(p.x,p.y,"#ffe47a",10);
@@ -3714,7 +3735,7 @@ function ensureAudio(fromGesture = false) {
     }
     for(const fighter of fighters)if(!fightAudioKinds.has(fighter.kind)) {
       for(const name of FIGHT_AUDIO[fighter.kind]||[])loadCombatAudio(name);
-      if(edition)for(const name of [...ALT_AUDIO[fighter.kind]||[],...superShow.cues(fighter.kind)])loadCombatAudio(name);
+      if(edition)for(const name of [...ALT_AUDIO[fighter.kind]||[],...superShow.cues(fighter.kind),...fatality.cues(fighter.kind)])loadCombatAudio(name);
       fightAudioKinds.add(fighter.kind);
     }
   }
@@ -3836,7 +3857,7 @@ function suspendCombatSounds(includeTails = true) {
 function syncCombatSounds() {
   if (hitStop > 0 || muted || !audioCtx || audioCtx.state !== "running") return;
   for (const voice of combatSounds) {
-    if(state !== "playing" && !(["bodyFall","fireScream","superFire","superThunder","superCrush","superTech","superToxic","arcBody"].includes(voice.name) && ["roundOver", "finished"].includes(state)))continue;
+    if(state !== "playing" && !(["bodyFall","fireScream","superFire","superThunder","superCrush","superTech","superToxic","arcBody","fatalTitle","goreBones","goreSplat"].includes(voice.name) && ["roundOver", "finished"].includes(state)))continue;
     const cue = COMBAT_AUDIO[voice.name];
     if (voice.source || !cue.buffer) continue;
     if (cue.loop === false && voice.elapsed >= Math.min(cue.end ?? cue.buffer.duration,cue.buffer.duration)-cue.start) continue;
@@ -3902,7 +3923,7 @@ function loadMusic(track) {
 function syncMusic() {
   const allowed = musicTrack?.usage === "title" ? ["title", "mode"] : musicTrack?.usage === "selection" ? ["select", "stage"] : musicTrack?.usage === "tower" ? ["tower"] : ["intro", "playing", "roundOver"];
   if (state === "tower" && tower?.paused)return;
-  if(workCinematic){pauseMusic();return;}
+  if(workCinematic||finisher){pauseMusic();return;}
   if (!allowed.includes(state) || muted || !audioCtx || audioCtx.state !== "running" || !musicTrack) return;
   if (!musicTrack.buffer) { loadMusic(musicTrack); return; }
   const volume=musicTrack.usage === "tower" ? .46 * Math.min(1,Math.max(0,(tower.duration-tower.elapsed)/.35)) : state === "intro" ? .22 : musicTrack.usage === "selection" ? .52 : .46;
@@ -4090,7 +4111,7 @@ function performAction(action, slot = 1, remote = false) {
   refreshHumans();
   if (arcadeFighter(f)) {
     trainingInput(action);
-    if (finisher) { if (action === "special" && f === finisher.owner) performFinisher(); return; }
+    if (finisher) { if (action === "special" && f === finisher.owner) performFinisher(fighterInput(f).down || finisher.age - finisher.downAt < .5); return; }
     if (["grab","ability"].includes(action)) { tryGrab(f); return; }
     if (["punch","kick"].includes(action)) {
       const other = action === "punch" ? "kickAt" : "punchAt", elapsed = f.actionDuration - f.actionTime;
@@ -4396,7 +4417,7 @@ function updateSchedule(p,dt) {
   if(p.style==="critical") {
     p.x=Math.max(STAGE_LEFT,Math.min(STAGE_RIGHT,p.originX+p.direction*Math.min(p.age*2200,stats[p.owner.kind].powerRange ? stats[p.owner.kind].powerRange-45 : Infinity)));
     const box={left:Math.min(p.originX,p.x),right:Math.max(p.originX,p.x),top:p.y-12,bottom:p.y+12};
-    if(!p.hitTarget && overlaps(box,hurtBox(target)) && target.invuln<=0 && !isVanished(target)) {
+    if(!p.hitTarget && overlaps(box,powerBox(target)) && target.invuln<=0 && !isVanished(target)) {
       p.hitTarget=hit(target,powerDamage(p.owner),p.direction*45,0,p.owner,{sourceX:p.originX,direction:p.direction,projectile:true,x:target.x,y:p.y});
       if(p.hitTarget && target.action==="hit" && state==="playing") {
         target.actionTime=target.actionDuration=.62;target.vx=0;
@@ -4407,7 +4428,7 @@ function updateSchedule(p,dt) {
       if(bar.done || p.age<bar.delay)continue;
       const previousY=bar.y;bar.y+=1050*dt;
       const box={left:bar.x-bar.width/2,right:bar.x+bar.width/2,top:previousY-12,bottom:bar.y+12};
-      if(target.invuln<=0 && !isVanished(target) && overlaps(box,hurtBox(target))) {
+      if(target.invuln<=0 && !isVanished(target) && overlaps(box,powerBox(target))) {
         hit(target,powerDamage(p.owner)*1.35/4,p.direction*55,0,p.owner,{sourceX:p.originX,direction:p.direction,projectile:true,overhead:true,x:bar.x,y:bar.y});
         bar.done=true;burst(bar.x,bar.y,bar.color,9);
         if(state!=="playing")return;
@@ -4457,7 +4478,7 @@ function strikeWhip(owner) {
   const x=owner.x+owner.facing*(MAX_FIGHTER_DISTANCE+80),y=owner.y-105*FIGHTER_SCALE;
   owner.whipEnd={x,y};
   const box={left:Math.min(owner.x,x),right:Math.max(owner.x,x),top:y-14,bottom:y+14};
-  if(target.invuln<=0 && !isVanished(target) && overlaps(box,hurtBox(target))) {
+  if(target.invuln<=0 && !isVanished(target) && overlaps(box,powerBox(target))) {
     hit(target,powerDamage(owner),owner.facing*230,0,owner,{direction:owner.facing,sourceX:owner.x,projectile:true,low:false,x:target.x,y});
   }
 }
@@ -4596,7 +4617,7 @@ function updateWorkProjectile(p,dt) {
     // Sweep between frames so a fast vehicle or falling load cannot pass through a fighter.
     const box={left:Math.min(p.prevX,p.x)-p.radius,right:Math.max(p.prevX,p.x)+p.radius,
       top:Math.min(p.prevY,p.y)-(p.style==="beam"?35:57),bottom:Math.max(p.prevY,p.y)+54};
-    const touches=target.invuln<=0 && overlaps(box,hurtBox(target));
+    const touches=target.invuln<=0 && overlaps(box,powerBox(target));
     if(touches || (p.style==="beam" && p.y>=FLOOR-30)) {
       p.contactDone=true;p.vx=p.vy=0;stopCombatSound(p.sound);
       if(state==="playing") startCombatSound(p.style+"Impact");
@@ -4649,7 +4670,7 @@ function updatePersonnelBus(p,dt) {
     const front=p.direction>0?Math.min(p.x,end):Math.max(p.x,end);
     const within=(p.prevX-p.originX)*p.direction<=range;
     const box={left:Math.min(p.prevX,front)-8,right:Math.max(p.prevX,front)+8,top:FLOOR-130,bottom:FLOOR};
-    if(within && target.invuln<=0 && overlaps(box,hurtBox(target))) {
+    if(within && target.invuln<=0 && overlaps(box,powerBox(target))) {
       p.contactDone=true;startCombatSound("personnelBusImpact");
       hit(target,p.damage,p.direction*510,-190,p.owner,
         {sourceX:p.originX,direction:p.direction,projectile:true,x:front,y:FLOOR-70});
@@ -4826,6 +4847,7 @@ function updateWorkCinematic(dt) {
     if(c.target.action==="hit" && c.target.actionTime>0)c.target.actionTime=Math.min(c.target.actionTime,.25);
     if(c.target.action==="block"){c.target.action="idle";c.target.actionTime=c.target.actionDuration=0;}
     workCinematic=null;
+    if(c.finish&&state==="playing")beginFinisher(c.finish);
     syncMusic();
   }
   fighters.forEach(f=>updateAnimation(f,dt));
@@ -4996,8 +5018,9 @@ function updateVoltaic(p,dt) {
   if(remaining<=0 || p.life<=0){removeConcrete(p);return;}
   p.x+=p.direction*Math.min(1700*dt,remaining);
   const target=p.owner===player?cpu:player;
+  dipShot(p,target,dt);
   const box={left:Math.min(p.prevX,p.x)-p.radius,right:Math.max(p.prevX,p.x)+p.radius,top:p.y-p.radius,bottom:p.y+p.radius};
-  if(target.invuln<=0 && !isVanished(target) && overlaps(box,hurtBox(target))) {
+  if(target.invuln<=0 && !isVanished(target) && overlaps(box,powerBox(target))) {
     p.contactDone=true;p.x=target.x;p.vx=0;stopCombatSound(p.sound);
     hit(target,p.damage,p.direction*185,0,p.owner,{sourceX:p.owner.x,direction:p.direction,projectile:true,x:p.x,y:p.y});
     if(target.action==='hit')electrify(target,.6);
@@ -5167,11 +5190,12 @@ function updateConcrete(p,dt) {
   if(remaining<=0 || p.life<=0){removeConcrete(p);return;}
   p.x+=p.direction*Math.min(Math.abs(p.vx)*dt,remaining);p.vy+=190*dt;p.y+=p.vy*dt;
   const target=p.owner===player?cpu:player;
+  dipShot(p,target,dt);
   const box={left:Math.min(p.prevX,p.x)-p.radius,right:Math.max(p.prevX,p.x)+p.radius,
     top:Math.min(p.prevY,p.y)-p.radius,bottom:Math.max(p.prevY,p.y)+p.radius};
-  if((target.invuln<=0 && overlaps(box,hurtBox(target))) || p.y+p.radius>=FLOOR) {
+  if((target.invuln<=0 && overlaps(box,powerBox(target))) || p.y+p.radius>=FLOOR) {
     p.contactDone=true;p.vx=p.vy=0;stopCombatSound(p.sound);
-    if(overlaps(box,hurtBox(target)) && target.invuln<=0) {
+    if(overlaps(box,powerBox(target)) && target.invuln<=0) {
       const landed=hit(target,p.damage,0,0,p.owner,{sourceX:p.owner.x,direction:p.direction,projectile:true,x:p.x,y:p.y});
       if(landed && target.action==="hit" && target.health>0 && state==="playing")applyConcreteHold(target);
     }
@@ -5281,8 +5305,9 @@ function updateSafetyChain(p,dt) {
   p.x=p.originX+p.direction*(48+(reach-48)*extend*retract);
   if(p.contactDone || p.age>.40)return;
   const target=p.owner===player?cpu:player;
+  dipShot(p,target,dt);
   const box={left:Math.min(p.prevX,p.x)-p.radius,right:Math.max(p.prevX,p.x)+p.radius,top:p.y-p.radius,bottom:p.y+p.radius};
-  if(target.invuln<=0 && !isVanished(target) && overlaps(box,hurtBox(target))) {
+  if(target.invuln<=0 && !isVanished(target) && overlaps(box,powerBox(target))) {
     p.contactDone=true;
     const connected=hit(target,p.damage,0,0,p.owner,{sourceX:p.originX,direction:p.direction,projectile:true,x:target.x,y:p.y});
     if(connected && target.action==='hit' && state==='playing' && target.health>0){
@@ -5472,8 +5497,9 @@ function updateCable(p,dt) {
   p.x=p.originX+p.direction*(48+(reach-48)*extend*retract);
   if(p.contactDone || p.age>.36)return;
   const target=p.owner===player?cpu:player;
+  dipShot(p,target,dt);
   const box={left:Math.min(p.prevX,p.x)-p.radius,right:Math.max(p.prevX,p.x)+p.radius,top:p.y-p.radius,bottom:p.y+p.radius};
-  if(target.invuln<=0 && !isVanished(target) && overlaps(box,hurtBox(target))) {
+  if(target.invuln<=0 && !isVanished(target) && overlaps(box,powerBox(target))) {
     p.contactDone=true;
     hit(target,p.damage,p.direction*210,0,p.owner,{sourceX:p.originX,direction:p.direction,projectile:true,x:target.x,y:p.y});
     if(target.action==='hit')electrify(target,.65);
@@ -5584,8 +5610,9 @@ function updateCigarettes(p,dt) {
     const travel=Math.min(reach-45,Math.max(0,p.age-c.delay)*1050);
     c.x=p.originX+p.direction*(45+travel);
     c.trail.unshift({x:c.x,y:c.y});if(c.trail.length>20)c.trail.pop();
+    dipShot(c,target,dt);
     const box={left:Math.min(c.prevX,c.x)-8,right:Math.max(c.prevX,c.x)+8,top:c.y-9,bottom:c.y+9};
-    if(target.invuln<=0 && !isVanished(target) && overlaps(box,hurtBox(target))) {
+    if(target.invuln<=0 && !isVanished(target) && overlaps(box,powerBox(target))) {
       c.done=true;c.doneAt=p.age;c.impact=true;c.impactX=target.x;
       hit(target,powerDamage(p.owner)/3,p.direction*65,0,p.owner,
         {sourceX:p.originX,direction:p.direction,projectile:true,x:target.x,y:c.y});
@@ -5813,7 +5840,7 @@ function updateResidues(p,dt) {
       const previous=Math.min(stats[p.owner.kind].powerRange,52+Math.abs(p.vx)*p.prevAge);
       const x=p.originX+p.direction*front,prevX=p.originX+p.direction*previous;
       const box={left:Math.min(prevX,x)-14,right:Math.max(prevX,x)+14,top:p.y-20,bottom:p.y+20};
-      if(p.prevAge<= (range-52)/Math.abs(p.vx) && overlaps(box,hurtBox(target))) {
+      if(p.prevAge<= (range-52)/Math.abs(p.vx) && overlaps(box,powerBox(target))) {
         p.contactDone=true;p.stopDistance=front;
         const struck=hit(target,p.damage,p.direction*230,-75,p.owner,{sourceX:p.originX,direction:p.direction,projectile:true,x,y:p.y});
         if(struck)startCombatSound('residuesImpact');
@@ -6128,7 +6155,6 @@ function drawCornerCameo() {
 // ===========================================================================
 // Arcade combat layer (3D arena only)
 let grapple = null;          // {owner,target,age,duration,bear}
-let finisher = null;         // {owner,target,phase:"wait"|"act"|"done",age,time}
 let camZoom = 1, camX = VIEW_WIDTH/2, camLift = 0;
 let vsTime = 0;
 let floorScars = [];
@@ -6313,11 +6339,12 @@ function updateAlt(p,dt) {
   const touchable=t.invuln<=0&&!isVanished(t);
   if(p.alt==="stop"){
     p.x+=p.vx*dt;p.spin+=dt*13;
+    dipShot(p,t,dt);
     if(p.x<STAGE_LEFT||p.x>STAGE_RIGHT){gone();return;}
-    if(touchable&&near(24)&&t.y-hurtBox(t).top>p.radius&&hurtBox(t).top<p.y+20&&hurtBox(t).bottom>p.y-20){gone();altHit(o,p.damage,{direction:p.direction,sourceX:p.x,y:p.y});}
+    if(touchable&&near(24)&&powerBox(t).top<p.y+20&&powerBox(t).bottom>p.y-20){gone();altHit(o,p.damage,{direction:p.direction,sourceX:p.x,y:p.y});}
     return;
   }
-  if(p.alt==="angel"&&!p.contactDone&&p.age<.36&&touchable&&near(52)&&!t.crouching&&!t.lowAttack){
+  if(p.alt==="angel"&&!p.contactDone&&p.age<.36&&touchable&&near(52)){
     p.contactDone=true;if(altHit(o,p.damage*(t.grounded?.75:1.15),{launch:true,overhead:false}))t.vy=-760;
   }
   if(p.alt==="peluche"&&!p.contactDone&&p.age>.22&&touchable&&t.grounded&&!t.knockdown&&!t.slide&&(near(62)||p.age<.7&&(t.x-p.originX)*p.direction>0&&(p.x-t.x)*p.direction>0)){
@@ -6450,17 +6477,19 @@ function counterStance(target,attacker,contact) {
 
 // Finisher ------------------------------------------------------------------
 function beginFinisher(winner) {
-  finisher={owner:winner,target:rivalOf(winner),phase:"wait",age:0,time:0,cpuAt:humanFighter(winner)?Infinity:.9+Math.random()*.5};
+  finisher={owner:winner,target:rivalOf(winner),phase:"wait",age:0,time:0,cpuAt:humanFighter(winner)?Infinity:1.8+Math.random()*.6};
   const {owner:o,target:t}=finisher;grapple=null;
   for(const f of fighters){
     stopFighterSound(f);resetMeleeChain(f);f.queuedAction=null;f.queueTime=0;f.moveIntent=0;f.vx=0;f.moveSpec=null;f.kickStyle=null;
     f.lowAttack=f.airAttack=f.guarding=f.crouching=false;f.safetyHold=f.concreteHold=f.concreteCoat=f.electricCoat=0;f.slowTime=0;f.smokeHide=0;f.invuln=99;f.health=Math.max(0,f.health);
   }
   o.action="idle";o.actionTime=0;t.knockdown=null;t.action="hit";t.actionTime=t.actionDuration=99;
-  suspendCombatSounds(false);announce("¡TERMINALO!",2600);ui.announcement.classList.add("high");sfx("fight");screenShake=6;
+  if(!o.grounded){o.y=FLOOR;o.vy=0;o.grounded=true;}
+  suspendCombatSounds(false);pauseMusic();fatality.begin(finisher);screenShake=8;
 }
-function performFinisher() {
+function performFinisher(fatal=false) {
   if(finisher?.phase!=="wait")return false;
+  if(fatal){fatality.start(finisher);return true;}
   const {owner:o,target:t}=finisher;
   finisher.phase="act";finisher.age=0;ui.announcement.classList.remove("show");
   const dir=o.facing;t.x=Math.max(FIGHTER_LEFT+70,Math.min(FIGHTER_RIGHT-70,t.x));
@@ -6481,9 +6510,11 @@ function updateFinisher(dt) {
   }
   if(s.phase==="wait"){
     o.facing=Math.sign(t.x-o.x)||o.facing;
-    if(s.age>=s.cpuAt&&t.grounded)performFinisher();
-    else if(s.age>=3){s.phase="skip";}
-  }else if(s.phase==="act"){
+    if(humanFighter(o)&&fighterInput(o).down)s.downAt=s.age;
+    if(s.age>=s.cpuAt&&t.grounded)performFinisher(Math.random()<.5);
+    else if(s.age>=fatality.WAIT){s.phase="skip";}
+  }else if(s.fatal)fatality.update(s,dt);
+  else if(s.phase==="act"){
     const kind=o.kind,once=(at,fn)=>{if(s.age>=at&&s.age-dt<at)fn();};
     once({primitivo:.62,dario:.58}[kind]||.70,()=>{screenShake=16;dustBurst(s.x,FLOOR,26);burst(s.x,FLOOR-90,powerColor(kind),30);sfx("slam");addScar(s.x);});
     if(["tren","linares"].includes(kind)&&s.age<1.5&&Math.random()<dt*20)burst(s.x,FLOOR-110,"#9eeaff",4);
@@ -6504,7 +6535,8 @@ function updateFinisher(dt) {
 function finisherTarget(frame) {
   const s=finisher,k=s.owner.kind,t=s.phase==="done"?9:s.age,d=s.dir;
   const out={alpha:1,shade:null};
-  if(s.phase==="wait"){frame.motion.rotation=Math.sin(stageTime*4)*.06;return out;}
+  if(s.fatal){out.alpha=0;return out;}
+  if(s.phase==="wait"){frame.motion.rotation=Math.sin(stageTime*3.4)*.11;frame.x+=Math.sin(stageTime*3.4)*7;return out;}
   if(k==="angel")frame.y-=t<.7?0:760*Math.pow(t-.7,2);
   if(k==="primitivo"&&t>.6)out.alpha=0;
   if(k==="peluche"&&t>.55){frame.concrete=true;frame.y-=26;}
@@ -6518,7 +6550,9 @@ function finisherTarget(frame) {
   return out;
 }
 function drawFinisher(front) {
-  const s=finisher;if(!s||!["act","done"].includes(s.phase))return;
+  const s=finisher;if(!s)return;
+  if(front)fatality.drawFront(s);else fatality.drawBack(s);
+  if(s.fatal||!["act","done"].includes(s.phase))return;
   const k=s.owner.kind,t=s.phase==="done"?2.5+Math.min(4,resultElapsed):s.age,x=s.x,d=s.dir,settled=Math.min(1,t/.6);
   ctx.save();ctx.textAlign="center";
   if(!front){
@@ -6578,13 +6612,8 @@ function drawFinisher(front) {
 }
 function drawFinisherTitle() {
   const s=finisher;if(!s)return;
+  fatality.drawOverlay(s);if(s.fatal)return;
   ctx.save();ctx.textAlign="center";ctx.lineJoin="round";ctx.strokeStyle="#0a0d18";
-  if(s.phase==="wait"&&humanFighter(s.owner)){
-    ctx.font='400 25px "KP Display", Impact, sans-serif';ctx.lineWidth=6;ctx.fillStyle="#fff";
-    const slot=s.owner===player,label=document.body.classList.contains("touch-device")?"★ PODER":slot?"L":"9";
-    const text="APRETÁ "+label+" PARA EL REMATE · "+Math.max(1,Math.ceil(3-s.age));
-    ctx.strokeText(text,480,200);ctx.fillText(text,480,200);
-  }
   if(["act","done"].includes(s.phase)){
     const t=s.phase==="done"?9:s.age,q=smoothstep((t-1.35)/.2);
     if(q>0&&!(s.phase==="done"&&resultElapsed>1.3)){
@@ -6605,7 +6634,7 @@ function updateArcadeCamera(dt) {
     const tall=Math.max(...fighters.map(f=>FLOOR-f.y+stats[f.kind].height*FIGHTER_SCALE));
     zoom=Math.max(1,Math.min(1.42,VIEW_WIDTH/(right-left+430),385/(tall+42)));
     if(grapple&&!grapple.bear)zoom=Math.min(zoom,1.16);
-    if(finisher&&finisher.phase!=="wait")zoom=Math.min(zoom,1.12);
+    if(finisher&&finisher.phase!=="wait")zoom=Math.min(zoom,finisher.fatal?1.04:1.12);
     if(projectiles.some(p=>p.owner&&["beam","forklift","personnelBus"].includes(p.style)))zoom=Math.min(zoom,1.2);
     center=(left+right)/2-cameraX;
   }
@@ -6624,25 +6653,6 @@ function drawFloorScars() {
     ctx.globalAlpha=Math.min(.55,s.life*.2);
     for(let i=0;i<7;i++){const a=i*.9+s.seed,l=22+(s.seed*(i+3)%34);ctx.lineWidth=2.4-i*.2;ctx.beginPath();ctx.moveTo(s.x,FLOOR+4);ctx.lineTo(s.x+Math.cos(a)*l*.55,FLOOR+4+Math.sin(a)*l*.12);ctx.lineTo(s.x+Math.cos(a+.25)*l,FLOOR+4+Math.sin(a+.25)*l*.2);ctx.stroke();}
   }
-  ctx.restore();
-}
-function drawVersus() {
-  const total=1.9,t=total-vsTime,q=smoothstep(t/.32),out=smoothstep((t-1.65)/.25);
-  ctx.save();ctx.globalAlpha=1-out;ctx.fillStyle="#050a18";ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);
-  for(const [f,side] of [[player,-1],[cpu,1]]){
-    ctx.save();ctx.translate(side*(1-q)*520,0);
-    ctx.beginPath();if(side<0){ctx.moveTo(0,0);ctx.lineTo(535,0);ctx.lineTo(425,540);ctx.lineTo(0,540);}else{ctx.moveTo(960,0);ctx.lineTo(545,0);ctx.lineTo(435,540);ctx.lineTo(960,540);}
-    ctx.closePath();ctx.clip();
-    const g=ctx.createLinearGradient(0,0,0,540);g.addColorStop(0,side<0?"#c98a12":"#1c74a8");g.addColorStop(1,"#0a1226");ctx.fillStyle=g;ctx.fillRect(0,0,960,540);
-    const img=towerPortraits[f.kind],iw=img?.naturalWidth||0,ih=img?.naturalHeight||iw;
-    if(iw){const h=540,w=h*iw/ih;ctx.imageSmoothingEnabled=true;ctx.drawImage(img,(side<0?235:725)-w/2+side*-8*t,0,w,h);}
-    const shade=ctx.createLinearGradient(0,330,0,540);shade.addColorStop(0,"rgba(5,10,24,0)");shade.addColorStop(1,"rgba(5,10,24,.95)");ctx.fillStyle=shade;ctx.fillRect(0,330,960,210);
-    ctx.textAlign="center";ctx.lineJoin="round";ctx.strokeStyle="#0a0d18";ctx.lineWidth=9;ctx.fillStyle="#fff";
-    ctx.font='400 '+(stats[f.kind].name.length>10?38:50)+'px "KP Display", Impact, sans-serif';ctx.strokeText(stats[f.kind].name,side<0?220:735,478);ctx.fillText(stats[f.kind].name,side<0?220:735,478);
-    ctx.restore();
-  }
-  const p=smoothstep((t-.28)/.18);
-  if(p>0){ctx.translate(485,290);ctx.scale(3-2*p,3-2*p);ctx.globalAlpha=p*(1-out);ctx.textAlign="center";ctx.lineJoin="round";ctx.font='400 120px "KP Display", Impact, sans-serif';ctx.lineWidth=18;ctx.strokeStyle="#0a0d18";ctx.strokeText("VS",0,30);ctx.fillStyle="#ffcf33";ctx.fillText("VS",0,30);}
   ctx.restore();
 }
 function victoryPoseTime(f) {
@@ -6689,6 +6699,12 @@ function refreshTrainingMenu() {
   const mode=document.getElementById("trainingModeBtn");
   if(mode)mode.textContent="RIVAL: "+TRAINING_MODES.find(m=>m[0]===training.mode)[1];
 }
+function refreshBloodButton() {
+  const button=document.getElementById("bloodBtn");
+  if(button&&edition){button.textContent="SANGRE: "+(fatality.blood?"SÍ":"NO");button.setAttribute("aria-pressed",String(fatality.blood));}
+}
+document.getElementById("bloodBtn")?.addEventListener("click",()=>{fatality.setBlood(!fatality.blood);refreshBloodButton();});
+refreshBloodButton();
 document.getElementById("trainingBtn")?.addEventListener("click",()=>startMode("training"));
 document.getElementById("trainingModeBtn")?.addEventListener("click",()=>{
   training.mode=TRAINING_MODES[(TRAINING_MODES.findIndex(m=>m[0]===training.mode)+1)%TRAINING_MODES.length][0];
