@@ -67,7 +67,7 @@ const craft = (() => {
     const t=age(f),spec=ALT_POWERS[f.kind];
     if(f.kind==='angel')return t<.07?9:t<.34?12:t<.50?1:0;
     if(f.kind==='linares')return t<.05?9:t<spec.startup-.04?12:t<spec.startup+.26?8:0;
-    if(f.kind==='german')return t<.07?12:t<.52?1:0;
+    if(f.kind==='german')return t<.12?12:t<.44?5:0;
     if(f.kind==='fernando')return t<spec.startup?17:t<spec.startup+.16?4:0;
     if(f.kind==='peluche')return t<.06?9:t<.57?4:0;
     if(f.kind==='gabriel')return f.counterTime>0?9:0;
@@ -82,7 +82,7 @@ const craft = (() => {
     const t=age(f),d=f.facing,spec=ALT_POWERS[f.kind],after=t-spec.startup;
     if(f.kind==='tren'&&f.specialSpawned&&after<.34){m.rotation=d*.20;m.scaleX=1.10;m.scaleY=.96;return true;}
     if(f.kind==='linares'){m.dy=t<spec.startup-.04?-22*Math.sin(clamp(t/(spec.startup-.04))*Math.PI):0;m.scaleY=after>-.04&&after<.10?.94:1;return true;}
-    if(f.kind==='german'&&after>-.02&&after<.2){m.rotation=d*.10*Math.sin(clamp(after/.2)*Math.PI);m.dx=d*8*Math.sin(clamp(after/.2)*Math.PI);return true;}
+    if(f.kind==='german'&&after>-.08&&after<.24){const q=Math.sin(clamp((after+.08)/.32)*Math.PI);m.rotation=-d*.07*q;m.dx=d*14*q;return true;}
     if((f.kind==='dario'||f.kind==='matias')&&t<.3){m.rotation=d*lerp(-.12,.10,smoothstep((t-.08)/.1));m.dx=d*lerp(-6,10,smoothstep((t-.08)/.1));return true;}
     if(f.kind==='peluche'&&after>0&&after<.3){m.dx=-d*3*Math.abs(Math.sin(t*50));m.rotation=-d*.03;return true;}
     return false;
@@ -256,21 +256,40 @@ const craft = (() => {
     else if(t<s+.3){const H=edition.bodyHeight(f.kind);for(let i=0;i<9;i++){const u=(t-s-i*.012)/.26;if(u<=0||u>=1)continue;puff(i,f.x+d*(26+110*out(u)),FLOOR-H*.86+Math.sin(i*2)*9*u+40*u*u,8+30*u,.8*(1-u),i,'#c9c7d2');}}
   }
 
-  // Germán: the paddle is bat and shield --------------------------------------------
-  function paddle(f){
-    const t=age(f),d=f.facing,at=edition.hand(f);if(!at||f.actionTime<.05)return;
-    const p=shot(f),swing=p?p.whack!==undefined?p.age-p.whack:p.age:-1,ease=k=>k<0?-1.35:lerp(-1.35,1.12,out(k/.11))-.62*smoothstep((k-.15)/.14),a=ease(swing),size=1.04;
-    ctx.save();ctx.globalAlpha*=clamp(f.actionTime*7);
-    if(swing>=0&&swing<.15){
-      for(let i=3;i>0;i--)workshop.draw('paddle',at.x,at.y,64*size,{v:.83,angle:d*ease(swing-i*.014),alpha:.18,flip:d});
-      ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle='#ff8a70';for(let i=0;i<9;i++){const b=ease(swing-i*.005)-Math.PI/2,c=ease(swing-(i+1)*.005)-Math.PI/2;ctx.globalAlpha=.34*(1-swing/.15)*(1-i/9);for(const w of [46,26]){ctx.lineWidth=w;ctx.beginPath();ctx.arc(at.x,at.y,118*size,d>0?c:Math.PI-b,d>0?b:Math.PI-c);ctx.stroke();}}ctx.restore();
-    }
-    workshop.draw('paddle',at.x,at.y,64*size,{v:.83,angle:d*(a+(p?.02*Math.sin(t*60):0)),flip:1});
-    ctx.restore();edition.grip(f,at,10);
+  // Germán: he sets down a site barrier and kicks it across the floor; the row of
+  // cones in front of it goes along, tumbling, and flies apart on the rival ----------
+  const FENCE=176,SET=126,CONE=[118,162,206]; // width; places in front of his feet
+  const upright=(x,y,angle=0,alpha=1)=>workshop.draw('cone',x,y,66,{v:.5,angle,alpha});
+  function stand(x,y,d,tilt,t,alpha){
+    shade(x,FENCE*.52,.5*alpha);workshop.draw('barrier',x,y+7,FENCE,{v:.95,angle:tilt,flip:d,alpha});
+    const h=FENCE*347/470,c=Math.cos(tilt),s=Math.sin(tilt); // its two lamps blink in turns
+    for(const [i,u] of [[0,-.328],[1,.33]]){const on=clamp(Math.sin(t*26+i*Math.PI)*3+.4)*alpha,lx=u*FENCE*d,ly=-h*.90;if(on>.02){glow(x+lx*c-ly*s,y+7+lx*s+ly*c,46,46,'#ff9a1c',.95*on);glow(x+lx*c-ly*s,y+7+lx*s+ly*c,120,90,'#ff8a10',.32*on);}}
   }
-  function returned(p,x,y,d){
-    for(let i=3;i>=0;i--)workshop.draw('paddle',x-p.vx*.012*i,y,50,{v:.42,angle:(p.spin-i*.32)*d,alpha:i?.16:1});
-    glow(x,y,64,64,'#ff5a3c',.30);shade(x,34,.32);
+  function setDown(f){
+    const t=age(f),d=f.facing,start=ALT_POWERS.german.startup;if(f.specialSpawned||t<.02)return;
+    const q=clamp((t-.02)/.11),y=FLOOR-150*(1-q*q),alpha=clamp((t-.02)/.05);
+    CONE.forEach((gap,i)=>{const k=clamp((t-.03-i*.015)/.10),cx=f.x+d*(SET+gap);shade(cx,24,.4*k);upright(cx,FLOOR-25-120*(1-k*k),0,alpha);});
+    stand(f.x+d*SET,y,d,0,t,alpha);if(t>.13)dust(f.x+d*SET,t-.13,70,3,.6);
+  }
+  function fence(p,x,d,fade){
+    const t=p.age,hit=p.struckAt,since=hit===undefined?0:t-hit,lead=x+d*FENCE*.5,from=p.originX+d*SET;
+    const tilt=hit===undefined?-d*.035*Math.abs(Math.sin(t*21)):-d*.30*Math.exp(-since*5)*Math.sin(Math.min(Math.PI,since*13)),hop=hit===undefined?-3.5*Math.abs(Math.sin(t*21)):-20*Math.exp(-since*4)*Math.sin(Math.min(Math.PI,since*9));
+    CONE.forEach((gap,i)=>{
+      const at=from+d*gap,met=p.met?.[i];if(met===undefined){shade(at,24,.4*fade);upright(at,FLOOR-25,0,fade);return;}
+      const go=(hit===undefined?t:hit)-met,u=go/.34+i*.3,cx=lead+d*(16+i*20+24*Math.abs(Math.sin(u*Math.PI*.7))),cy=FLOOR-25-(18+i*13)*Math.abs(Math.sin(u*Math.PI))*Math.min(1,go*9),turn=d*go*(8+i*2.5);
+      if(hit===undefined){shade(cx,22,.35);for(let k=2;k>0;k--)upright(cx-d*k*11,cy,turn-d*k*.22,.16);upright(cx,cy,turn);return;}
+      // Thrown up and over by the blow, until they roll to a stop.
+      const vx=d*(150+i*115),vy=-(430-i*70),land=(-vy+Math.sqrt(vy*vy+2*1500*Math.max(0,FLOOR-25-cy)))/1500,air=Math.min(since,land),roll=since>land?Math.min(.35,since-land):0;
+      const fx=cx+vx*air+vx*.4*roll*(1-roll),fy=Math.min(FLOOR-25,cy+vy*air+750*air*air);shade(fx,22,.35*fade);upright(fx,fy,turn+d*(air*(9-i)+roll*5),fade);
+    });
+    if(hit===undefined&&t<.10)for(let i=3;i>0;i--)workshop.draw('barrier',x-d*i*13,FLOOR+7+hop,FENCE,{v:.95,flip:d,alpha:.13});
+    stand(x,FLOOR+hop,d,tilt,t,fade);
+    if(hit===undefined){
+      for(let i=0;i<7;i++){const u=(t*3.2+i/7)%1;puff(i,x-d*(FENCE*.36+u*150),FLOOR-3-20*u,15+30*u,.62*(1-u)*Math.min(1,t*8),i+u*2);}
+      chips(lead,FLOOR-2,(t%.14)+.03,4,210,Math.floor(t/.14)+3,d,.30);
+      ctx.save();ctx.strokeStyle='#fff3e0';ctx.lineCap='round';for(let i=0;i<7;i++){const u=(t*4+rand(i))%1,yy=FLOOR-12-rand(i,2)*96,l=30+rand(i,3)*60;ctx.globalAlpha=.34*(1-u);ctx.lineWidth=1.2+rand(i,4)*1.6;ctx.beginPath();ctx.moveTo(x-d*(FENCE*.5+u*80),yy);ctx.lineTo(x-d*(FENCE*.5+u*80+l),yy);ctx.stroke();}ctx.restore();
+    }else{chips(p.hitX,FLOOR-58,since,14,360,5,d);dust(p.hitX,since,64,7,.7);}
+    if(t<.3)dust(p.originX+d*46,t,52,4,.7);
   }
 
   // Matías: a lizard as long as a dog, that gallops, leaps and bites ------------------
@@ -345,7 +364,7 @@ const craft = (() => {
     else if(p.alt==='fernando'){ctx.globalAlpha=1;curtain(p,x,t,Math.min(1,p.life*1.6),front);}
     else if(!front){}
     else if(p.alt==='gabriel'){ctx.globalAlpha=1;correct(p);}
-    else if(p.alt==='stop')returned(p,x,p.y,d);
+    else if(p.alt==='german'){ctx.globalAlpha=1;fence(p,x,d,fade);}
     else if(p.alt==='matias'){ctx.globalAlpha=1;hunt(p,x,d,fade);}
     else if(p.alt==='dario')luggage.draw(p,x,lerp(p.prevY,p.y,renderAlpha),fade);
     ctx.restore();
@@ -355,7 +374,7 @@ const craft = (() => {
     for(const f of fighters){
       charge(f);if(!mine(f,f.kind))continue;
       if(f.kind==='peluche')hose(f,shot(f));else if(f.kind==='linares')rodInHand(f);else if(f.kind==='gabriel')plan(f);else if(f.kind==='fernando')drag(f);
-      else if(f.kind==='german')paddle(f);else if(f.kind==='dario')wind(f);else if(f.kind==='angel')order(f);
+      else if(f.kind==='german')setDown(f);else if(f.kind==='dario')wind(f);else if(f.kind==='angel')order(f);
     }
     hug(true);
   }

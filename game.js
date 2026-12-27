@@ -302,7 +302,7 @@ const ALT_POWERS = {
   linares:{name:"Puesta a tierra",hint:"Onda por el suelo: hay que saltarla",damage:17,startup:.22,recovery:.44},
   gabriel:{name:"Desvío corregido",hint:"Contraataca si te pegan",damage:20,startup:.05,recovery:.62},
   fernando:{name:"Cortina de humo",hint:"Oculta y borra proyectiles",damage:9,startup:.16,recovery:.34},
-  german:{name:"Cartel STOP",hint:"Devuelve proyectiles",damage:14,startup:.08,recovery:.52},
+  german:{name:"Corte de calle",hint:"Patea una valla que barre el piso con los conos y tira al rival",damage:17,startup:.20,recovery:.42},
   matias:{name:"Lagartija rastreadora",hint:"Corre por el suelo, salta y muerde",damage:15,startup:.20,recovery:.38},
   dario:{name:"Exceso de equipaje",hint:"La valija va y vuelve: pega dos veces",damage:20,startup:.20,recovery:.42}
 };
@@ -499,6 +499,8 @@ if(edition)for(const [name,file,volume] of [["cable","cableBolt-v1",.62],["volta
 const BODY_FALLS = edition ? ["bodyFall","bodyFall2","bodyFall3"] : ["bodyFall"];
 if(edition)BODY_FALLS.forEach((name,i)=>{COMBAT_AUDIO[name]={src:`assets/wo-bodyDrop-${"abc"[i]}-v1.wav`,volume:1.25,start:0,loop:false};});
 let bodyFalls = 0;
+// Germán's kicked road barrier (scripts/build-barrier-audio.py).
+if(edition)for(const [name,volume] of [["barrierPush",.9],["barrierHit",1]])COMBAT_AUDIO[name]={src:`assets/wo-${name}-v1.mp3`,volume,start:0,loop:false};
 // Heraldo's 100% power is staged in another order there (scripts/build-fire-super.py).
 if(edition)COMBAT_AUDIO.fireSuper={...COMBAT_AUDIO.fireSuper,src:"assets/wo-fireSuper-v4.mp3"};
 // Each attack/projectile owns its own voice; removing one never stops another.
@@ -1872,7 +1874,7 @@ function attack(f, type, chainStep=null, forcedToken=null, bufferedDown=null) {
   const wantsForward = f.bufferForward ?? (humanFighter(f) && fighterInput(f) ? forwardHeld(f) : false);
   f.bufferForward = undefined;
   const alt = arcadeFighter(f) && type === "special" && !workSuper && (humanFighter(f) ? wantsForward
-    : !!f.forceAlt || !["primitivo","gabriel","fernando","german"].includes(f.kind) && Math.random() < .35);
+    : !!f.forceAlt || !["primitivo","gabriel","fernando"].includes(f.kind) && Math.random() < .35);
   const signature = arcadeFighter(f) && type === "punch" && token === "F" && !chainStep && f.grounded;
   const crash = f.kind === "jairo" && type === "special" && (humanFighter(f) ? fighterInput(f).down : f.power >= 45 && Math.random() < .45);
   const cost = type === "special" ? (workFighter ? workSuper ? 100 : 30 : crash ? 45 : 35) : type === "slam" ? 30 : 0;
@@ -3645,7 +3647,7 @@ const FIGHT_AUDIO = {
 const ALT_AUDIO = {
   angel:["altAngel","beamImpact"],primitivo:["altPrimitivo"],peluche:["altPeluche","altPelucheHit"],
   tren:["altTren","boltDash","boltLand","voltaicImpact"],linares:["altLinares","voltaicImpact"],gabriel:["altGabriel","altGabrielHit"],
-  fernando:["altFernando","emberImpact"],german:["altGerman","altGermanBack","forkliftImpact"],matias:["altMatias","lizardBite"],
+  fernando:["altFernando","emberImpact"],german:["barrierPush","barrierHit"],matias:["altMatias","lizardBite"],
   dario:["altDario","radioCall","altDarioHit"]
 };
 const audioDecodes=[];
@@ -6398,7 +6400,10 @@ function launchAlt(f) {
   if(f.kind==="tren"){add({life:.34});f.invuln=Math.max(f.invuln,.08);startCombatSound("altTren");}
   if(f.kind==="linares"){add({life:.86});startCombatSound("altLinares");screenShake=Math.max(screenShake,6);}
   if(f.kind==="fernando"){add({life:3.6});smokeBurst(f.x,FLOOR-80,26);startCombatSound("altFernando");}
-  if(f.kind==="german"){add({x:f.x+d*58,life:.60});startCombatSound("altGerman");}
+  if(f.kind==="german"){
+    for(const p of projectiles)if(p.style==="alt"&&p.alt==="german"&&p.owner===f)p.life=Math.min(p.life,.15);
+    const x=f.x+d*126;add({x,prevX:x,y:FLOOR-60,prevY:FLOOR-60,vx:d*880,life:3,met:[]});startCombatSound("barrierPush");screenShake=Math.max(screenShake,5);
+  }
   if(f.kind==="matias"){add({x:f.x+d*66,y:FLOOR-14,prevX:f.x+d*66,prevY:FLOOR-14,vx:d*390,life:3.4,radius:22});startCombatSound("altMatias");}
   if(f.kind==="dario"){
     for(const p of projectiles)if(p.style==="alt"&&p.alt==="dario"&&p.owner===f)p.life=Math.min(p.life,.2);
@@ -6411,13 +6416,6 @@ function updateAlt(p,dt) {
   if(p.life<=0){gone();return;}
   const near=(r)=>Math.abs(t.x-p.x)<r+stats[t.kind].width*FIGHTER_SCALE;
   const touchable=t.invuln<=0&&!isVanished(t);
-  if(p.alt==="stop"){
-    p.x+=p.vx*dt;p.spin+=dt*13;
-    dipShot(p,t,dt);
-    if(p.x<STAGE_LEFT||p.x>STAGE_RIGHT){gone();return;}
-    if(touchable&&near(24)&&powerBox(t).top<p.y+20&&powerBox(t).bottom>p.y-20){gone();altHit(o,p.damage,{direction:p.direction,sourceX:p.x,y:p.y});}
-    return;
-  }
   if(p.alt==="angel")sweepBall(p,dt,o,t,touchable,gone);
   if(p.alt==="peluche"&&!p.contactDone&&p.age>.22&&touchable&&t.grounded&&!t.knockdown&&!t.slide&&(near(62)||p.age<.7&&(t.x-p.originX)*p.direction>0&&(p.x-t.x)*p.direction>0)){
     // Like an ice floor: the rival loses their footing and glides to the owner.
@@ -6446,18 +6444,16 @@ function updateAlt(p,dt) {
     for(let i=projectiles.length-1;i>=0;i--){const q=projectiles[i];if(q!==p&&q.owner===t&&q.style!=="alt"&&!q.contactDone&&Math.abs((q.x??1e9)-p.x)<78){stopCombatSound(q.sound);projectiles.splice(i,1);smokeBurst(p.x,FLOOR-110,8);}}
   }
   if(p.alt==="german"){
-    p.x=o.x+p.direction*58;
-    for(let i=projectiles.length-1;i>=0;i--){
-      const q=projectiles[i];
-      if(q===p||q.owner===o||q.contactDone||q.style==="alt"&&["peluche","fernando","angel","tren","linares","german"].includes(q.alt))continue;
-      const front=Number.isFinite(q.x)?q.x:q.originX+q.direction*(q.age||0)*900;
-      if(Math.abs(front-p.x)>96)continue;
-      stopCombatSound(q.sound);projectiles.splice(i,1);
-      p.whack=p.age;
-      projectiles.push({...p,alt:"stop",whack:undefined,age:0,life:1.6,vx:p.direction*900,y:FLOOR-110,damage:Math.max(12,q.damage||20),contactDone:false,radius:20});
-      addEffect("impact",p.x,FLOOR-110,"#ff6b6b",60,.3);floatText("¡DEVUELTO!",o.x,FLOOR-215,"#ffd0c8");startCombatSound("altGermanBack");
+    // A full-length barrier sliding on the floor: guard it or jump over it.
+    p.vx=p.struckAt===undefined?p.direction*(640+240*Math.exp(-p.age*3)):p.vx*Math.exp(-5*dt);
+    p.x+=p.vx*dt;
+    for(const [i,gap] of [118,162,206].entries())if(p.met[i]===undefined&&(p.x+p.direction*88-(p.originX+p.direction*(126+gap)))*p.direction>-14)p.met[i]=p.age;
+    if(p.x<STAGE_LEFT-190||p.x>STAGE_RIGHT+190){gone();return;}
+    if(!p.contactDone&&touchable&&near(70)&&t.y>FLOOR-74&&(t.x-p.originX)*p.direction>0){
+      p.contactDone=true;p.struckAt=p.age;p.hitX=t.x;p.life=1.05;
+      if(!altHit(o,p.damage,{knock:260,launch:true,y:FLOOR-62}))p.vx=-p.direction*170;
+      else p.vx=p.direction*300;
     }
-    if(!p.contactDone&&touchable&&p.age>.02&&near(20)&&(t.x-o.x)*p.direction>0&&Math.abs(t.y-FLOOR)<90){p.contactDone=true;p.life=Math.max(p.life,.30);altHit(o,p.damage,{knock:420});}
   }
   if(p.alt==="matias"){
     if(p.bite!==undefined){p.x=t.x;p.y=t.y-60;return;} // hangs from the rival until it lets go

@@ -52,15 +52,18 @@ test("every fighter has a second power that costs 30 and works on both sides",()
     if(kind==="gabriel")assert.equal(g.run("player.health"),100);
   }
 });
-test("Germán returns a projectile to its owner",()=>{
-  for(const style of KINDS.filter(k=>!["german","gabriel"].includes(k))){
-    const g=arena(style,"german",250,700);
-    g.run('attack(player,"special")');
-    for(let n=0;n<240&&g.run("cpu.health")===100&&g.run("player.health")===100;n++){
-      if(g.run(`projectiles.some(p=>p.owner===player&&Math.abs((p.x??0)-cpu.x)<330)`)&&g.run('cpu.action')==="idle")g.run('held2.left=true;attack(cpu,"special");held2.left=false');
-      g.tick(1/120);
-    }
-    if(!["angel","linares","dario","matias","fernando","peluche"].includes(style))assert.ok(g.run("player.health")<100||g.run("cpu.health")<100,style);
+test("Germán kicks a barrier along the ground: it floors the rival, a guard stops it and a jump clears it",()=>{
+  const kick=(side,setup)=>{
+    const g=arena("german","tren",480-side*190,480+side*190);
+    g.run(`player.facing=${side};cpu.facing=${-side};held.${side>0?"right":"left"}=true;attack(player,"special");clearHeld();${setup}`);
+    let floored=false;for(let i=0;i<150;i++){g.tick(1/60);floored||=g.run("!!cpu.knockdown");}
+    return {lost:100-g.run("cpu.health"),floored,left:g.run("projectiles.length")};
+  };
+  for(const side of [1,-1]){
+    const open=kick(side,""),guard=kick(side,"held2.guard=true"),air=kick(side,"cpu.y-=150;cpu.vy=-620;cpu.grounded=false");
+    assert.ok(open.lost>10,"open "+open.lost);assert.ok(open.floored);
+    assert.ok(guard.lost<open.lost*.3,"guard "+guard.lost);assert.equal(guard.floored,false);
+    assert.equal(air.lost,0);assert.equal(open.left+guard.left+air.left,0);
   }
 });
 test("forward and punch is a signature strike that still opens every punch combo",()=>{
@@ -147,7 +150,7 @@ test("every second power plays its own recorded sound and its impact",()=>{
     g.tick(2.2);
     const cues=g.run("ALT_AUDIO")[kind],heard=[...g.run("heard")];
     assert.ok(heard.includes(cues[0]),kind+" launch: "+heard);assert.ok(!used.has(cues[0]));used.add(cues[0]);
-    if(kind!=="primitivo")assert.ok(heard.includes(kind==="german"?"forkliftImpact":cues.at(-1)),kind+" impact: "+heard);
+    if(kind!=="primitivo")assert.ok(heard.includes(cues.at(-1)),kind+" impact: "+heard);
     for(const cue of cues)assert.ok(fs.existsSync(path.join(__dirname,"..",g.run(`COMBAT_AUDIO.${cue}.src`))),cue);
   }
 });
@@ -247,7 +250,7 @@ test("a super that decides the match also reaches the finishing stage",()=>{
 });
 test("powers reach a crouched rival who does not guard; guarding low stops them",()=>{
   for(const kind of KINDS)for(const alt of [false,true]){
-    if(alt&&["gabriel","peluche","german","primitivo","fernando"].includes(kind))continue; // stances, floor, shield, grab and smoke
+    if(alt&&["gabriel","peluche","primitivo","fernando"].includes(kind))continue; // stance, floor, grab and smoke
     const gap=alt?90:200,play=guard=>{
       const g=arena(kind,kind==="tren"?"angel":"tren",380,380+gap);
       g.run(`held2.down=true;held2.guard=${guard}`);g.tick(.2);
