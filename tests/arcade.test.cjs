@@ -354,3 +354,10 @@ test("each arena has three ambients that take turns from one fight to the next, 
   }
   assert.equal(names.size,9);
 });
+test("in the tournament every rival waits in another arena, and the menu goes back to the one picked",()=>{
+  const g=arena();g.run('gameMode="solo";playerChoice="gabriel";openStageSelection();chooseStage("planta",false);beginGame()');
+  const seen=[g.run("stageChoice")];
+  for(let fight=0;fight<4;fight++){g.run("match.nextOpponent=true;nextOpponent()");seen.push(g.run("stageChoice"));}
+  assert.deepEqual(seen,["planta","salinas","generadores","planta","salinas"]);
+  g.run("openStageSelection()");assert.equal(g.run("stageChoice"),"planta");
+});

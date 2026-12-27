@@ -526,6 +526,7 @@ let campaign = null;
 let selectionPlayer = 1;
 let modeChoice = "solo";
 let stageChoice = "generadores";
+let firstStage = null; // the arena picked for the tournament, while its fights move on to the others
 let match = { round: 1, playerWins: 0, cpuWins: 0, complete: false, repeat: false };
 let resolvingContacts = false;
 let player = null;
@@ -779,6 +780,7 @@ function warmArena(key){
 function chooseStage(key, playSound = true) {
   if (!stages[key]) return;
   stageChoice = key;
+  firstStage = null;
   warmArena(key);
   const ambient = edition && backdrop.upcoming(key);
   document.getElementById("stagePreview").src = ambient ? ambient.image.src : stages[key].src;
@@ -799,7 +801,7 @@ function openStageSelection() {
   edition?.warmFighters([playerChoice,gameMode==="versus"?opponentChoice:null]);
   document.getElementById("stageFighter").textContent = stats[playerChoice].name + (gameMode === "versus" ? " VS " + stats[opponentChoice].name : " · TORNEO DE " + (roster.length-1) + ((roster.length-1)===1 ? " RIVAL" : " RIVALES"));
   if(gameMode==="training")document.getElementById("stageFighter").textContent=stats[playerChoice].name+" · ENTRENAMIENTO";
-  chooseStage(stageChoice, false);
+  chooseStage(firstStage || stageChoice, false);
   ensureAudio();
 }
 
@@ -1022,7 +1024,10 @@ function beginGame() {
 function nextOpponent() {
   if(!campaign || !match.nextOpponent)return;
   campaign.index++;
+  // Every rival waits in the next arena; a retry against the same one stays put.
+  if(edition){firstStage ||= stageChoice;stageChoice=stageRoster[(stageRoster.indexOf(stageChoice)+1)%stageRoster.length];}
   showTournamentTower();
+  if(edition)warmArena(stageChoice);
 }
 let continueChoice=0;
 function chooseContinue(choice){
