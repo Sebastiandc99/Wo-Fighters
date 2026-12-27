@@ -237,6 +237,17 @@ test("fatalities sound with recordings only: every file is there, takes alternat
   assert.ok(Math.max(...curve)<=.95&&Math.min(...curve)>=-.95);
   assert.ok(Math.abs(curve[2048+100]-6*100/2048)<1e-6,"a single sound passes untouched");
 });
+test("no oscillator is left in the 3D edition: moves, guards, bells and menus play recordings",()=>{
+  for(const kind of KINDS){
+    const g=arena(kind,kind==="tren"?"angel":"tren",400,560);
+    g.run('var tones=0,played=[];tone=()=>{tones++;};const effect=playEffect;playEffect=n=>{played.push(n);return effect(n);};muted=false;');
+    g.run('jump(player)');g.tick(1);g.run('cpu.guarding=true;cpu.power=100;attack(player,"kick")');g.tick(.6);
+    for(const side of ["","held.right=true;"]){g.run('player.power=100;player.specialCooldown=0;player.action="idle";player.actionTime=0;'+side+'attack(player,"special");held.right=false');g.tick(2.5);}
+    g.run('player.power=0;attack(player,"special");finishRound(cpu,"TIEMPO")');
+    assert.equal(g.run("tones"),0,kind);assert.ok(["jump","uiDenied","ringBell"].every(n=>[...g.run("played")].includes(n)),kind+" "+g.run("played.join()"));
+  }
+  const g=arena();for(const name of g.run("Object.values(SFX_CUES).filter(Boolean)"))assert.ok(g.run(`!!COMBAT_AUDIO.${name}`),name);
+});
 test("the finishing stage freezes, goes dark and only then takes orders",()=>{
   const open=()=>{const g=arena("angel","tren",400,470);g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');for(let i=0;i<60&&!g.run("!!finisher");i++)g.tick(1/60);return g;};
   const g=open(),x=g.run("cpu.x");

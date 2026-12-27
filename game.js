@@ -469,8 +469,6 @@ const COMBAT_AUDIO = {
   uppercutHit: {src:"assets/wo-uppercutPunch-v1.wav",volume:1,start:0,loop:false},
   bodyFall: {src:"assets/wo-bodyThud-v2.wav",volume:1.15,start:0,loop:false},
   critical: {src: "assets/jairo-critical-v1.mp3", volume: .8, start: 0, end: .95, loop: false},
-  // Second powers of the 3D edition (scripts/build-alt-audio.py).
-  ...Object.fromEntries(["altAngel","altPrimitivo","altPeluche","altPelucheHit","altGabriel","altGabrielHit","altFernando","altGerman","altGermanBack","altMatias","altDario","altDarioHit","radioCall"].map(name=>[name,{src:"assets/wo-"+name+(name==="altAngel"?"-v2.mp3":"-v1.mp3"),volume:name==="radioCall"?.5:["altAngel","altGerman","altGermanBack","altFernando"].includes(name)?1.2:.9,start:0,loop:false}])),
   // Finishing order (Sebastian's own clip) and gong (scripts/build-announcer-audio.py).
   terminalo: {src:"assets/wo-terminalo-v3.mp3",volume:1.4,start:0,loop:false},
   versusGong: {src:"assets/wo-versusGong-v1.mp3",volume:1,start:0,loop:false},
@@ -497,8 +495,6 @@ if(edition)BODY_FALLS.forEach((name,i)=>{COMBAT_AUDIO[name]={src:`assets/wo-body
 let bodyFalls = 0;
 // Germán's kicked road barrier (scripts/build-barrier-audio.py).
 if(edition)for(const [name,volume] of [["barrierPush",.9],["barrierHit",1]])COMBAT_AUDIO[name]={src:`assets/wo-${name}-v1.mp3`,volume,start:0,loop:false};
-// Heraldo's 100% power is staged in another order there (scripts/build-fire-super.py).
-if(edition)COMBAT_AUDIO.fireSuper={...COMBAT_AUDIO.fireSuper,src:"assets/wo-fireSuper-v4.mp3"};
 // Fatalities, impacts and powers of the 3D edition are layered real recordings
 // (scripts/build-gore-audio.py, scripts/build-power-audio.py). A list of files
 // is the same action recorded several ways: they take turns, so no blow repeats.
@@ -512,10 +508,18 @@ if(edition)for(const [name,volume,files] of [
   ["hookSuper",.95,"hookSuper-v3"],["containerSuper",.95,"containerSuper-v3"],["concreteSuper",1.05,"concreteSuper-v3"],["safetyChain",.95,"safetyChain-v2"],["radioCall",.55,"radioCall-v2"],
   ["altFernando",1.1,"altFernando-v2"],["altGerman",1.05,"altGerman-v2"],["altGermanBack",1.05,"altGermanBack-v2"],["meleeSwing",.3,"meleeSwing-a-v2 meleeSwing-b-v2"],
   ["chainRun",.8,"chainRun-v1"],["airFall",.9,"airFall-v1"],["woodHit",.95,"woodHit-a-v1 woodHit-b-v1"],["woodBreak",1.05,"woodBreak-v1"],["heavyStep",1.1,"heavyStep-a-v1 heavyStep-b-v1"],["fireWhoosh",.95,"fireWhoosh-a-v1 fireWhoosh-b-v1"],
-  ["rocketLift",1,"rocketLift-v1"],["lighter",.9,"lighter-v1"],["binSlam",1,"binSlam-v1"],["tapeWrap",1.1,"tapeWrap-a-v1 tapeWrap-b-v1"],["click",.8,"click-v1"],["bell",.6,"bell-v1"],["breaker",.9,"breaker-v1"]]){
+  ["rocketLift",1,"rocketLift-v1"],["lighter",.9,"lighter-v1"],["binSlam",1,"binSlam-v1"],["tapeWrap",1.1,"tapeWrap-a-v1 tapeWrap-b-v1"],["click",.8,"click-v1"],["bell",.6,"bell-v1"],["breaker",.9,"breaker-v1"],
+  ["beam",.85,"beam-v2"],["forklift",.65,"forklift-v2"],["concrete",.7,"concrete-v2"],["cigarettes",1,"cigarettes-v3"],["emberImpact",1,"emberImpact-v3"],["critical",.7,"critical-v2"],
+  ["altAngel",1.05,"altAngel-v3"],["altPrimitivo",1,"altPrimitivo-v2"],["altPeluche",.9,"altPeluche-v2"],["altPelucheHit",.8,"altPelucheHit-v2"],["altGabriel",1.1,"altGabriel-v2"],["altGabrielHit",1.25,"altGabrielHit-v2"],
+  ["altMatias",1,"altMatias-v2"],["altDario",.85,"altDario-v2"],["altDarioHit",1.2,"altDarioHit-v2"],["fireSuper",.8,"fireSuper-v5"],["safetySuper",.8,"safetySuper-v2"],["crash",.75,"crash-v2"],
+  ["guardHit",.55,"guardHit-a-v1 guardHit-b-v1 guardHit-c-v1"],["jump",.3,"jump-a-v1 jump-b-v1"],["bodyRoll",.6,"bodyRoll-v1"],["bodySlam",.8,"bodySlam-v1"],["ringBell",.35,"ringBell-v1"],["winBell",.45,"winBell-v1"],["loseBell",.5,"loseBell-v1"],
+  ["uiMove",.35,"uiMove-v1"],["uiConfirm",.3,"uiConfirm-v1"],["uiDenied",.4,"uiDenied-v1"],["towerPan",.4,"towerPan-v1"],["towerStop",.45,"towerStop-v1"]]){
   const takes=files.split(" ").map(file=>({src:"assets/wo-"+file+".mp3",volume,start:0,loop:false}));
   COMBAT_AUDIO[name]=takes[0];if(takes[1])takes[0].takes=takes;
 }
+// Moves and menus use them too instead of beeps; null: another cue already says it.
+const SFX_CUES = {start:"uiConfirm",move:"uiMove",confirm:"uiConfirm",empty:"uiDenied",fight:"ringBell",win:"winBell",lose:"loseBell",towerPan:"towerPan",towerStop:"towerStop",
+  jump:"jump",block:"guardHit",roll:"bodyRoll",slam:"bodySlam",special:"guardHit",punch:null,kick:null,hit:null};
 // Each attack/projectile owns its own voice; removing one never stops another.
 const combatSounds = new Set();
 const EXTRA_AUDIO = {
@@ -2230,7 +2234,8 @@ function finishRound(winner, reason) {
   document.getElementById("woEndActions").hidden=!!campaign?.continuePending;
   announce(reason, winner && reason==="K.O." ? KO_AUDIO.duration*1000 : 750);
   if(winner && reason==="K.O."){koVoice={elapsed:0,waited:0,started:false,source:null,gain:null};loadKOAudio();syncKOAudio();}
-  sfx(match.complete ? winner === player ? "win" : "lose" : "confirm");
+  // A bell closes the round and the match; after a fatality its gong already did.
+  if (finisher?.phase !== "done") sfx(match.complete ? winner === player ? "win" : "lose" : edition ? "fight" : "confirm");
   if(match.complete && campaign && winner!==player && !campaign.continuePending)campaign=null;
 }
 
@@ -3788,6 +3793,7 @@ function ensureAudio(fromGesture = false) {
       fightAudioKinds.add(fighter.kind);
     }
   }
+  if (edition) for (const name of Object.values(SFX_CUES)) if (name) loadCombatAudio(name);
   if (["title", "mode", "select", "stage"].includes(state)) loadMusic(EXTRA_AUDIO.selection);
   if (gameMode === "solo" && ["select", "stage"].includes(state)) loadMusic(EXTRA_AUDIO.tower);
   if (musicTrack) loadMusic(musicTrack);
@@ -3829,9 +3835,15 @@ function loadCue(cue) {
     .finally(()=>{cue.loading=null;});
 }
 
+function nextTake(name) {
+  const cue = COMBAT_AUDIO[name];
+  if (!cue?.takes) return cue;
+  cue.turn = ((cue.turn ?? -1) + 1) % cue.takes.length;
+  return cue.takes[cue.turn];
+}
+
 function startCombatSound(name, elapsed = 0) {
-  const voice = { name, elapsed, source: null, gain: null, audibleAt: null }, cue = COMBAT_AUDIO[name];
-  if (cue?.takes) { cue.turn = ((cue.turn ?? -1) + 1) % cue.takes.length; voice.take = cue.takes[cue.turn]; }
+  const voice = { name, elapsed, source: null, gain: null, audibleAt: null, take: nextTake(name) };
   voice.netId = ++onlineSoundId;
   online?.audio("combat", name, voice.netId);
   combatSounds.add(voice);
@@ -4075,9 +4087,28 @@ function tone(freq, duration, type = "square", volume = .045, slide = 0) {
   osc.stop(audioCtx.currentTime + duration);
 }
 
+// A short recording that belongs to no attack: it may sound in any screen.
+function playEffect(name) {
+  ensureAudio();
+  if (!audioCtx) return;
+  const cue = nextTake(name), generation = soundGeneration, asked = performance.now();
+  const play = () => {
+    if (!cue.buffer || muted || state === "paused" || generation !== soundGeneration || performance.now() - asked > 400) return;
+    const source = audioCtx.createBufferSource(), gain = audioCtx.createGain(), voice = {osc: source, gain};
+    source.buffer = cue.buffer;
+    gain.gain.value = cue.volume;
+    source.connect(gain).connect(combatOutput());
+    synthVoices.add(voice);
+    source.onended = () => { synthVoices.delete(voice); source.disconnect(); gain.disconnect(); };
+    source.start();
+  };
+  if (cue.buffer) play(); else { loadCue(cue); cue.loading?.then(play); }
+}
+
 function sfx(name) {
   online?.audio("sfx", name);
   if (muted || state === "paused") return;
+  if (edition && name in SFX_CUES) { if (SFX_CUES[name]) playEffect(SFX_CUES[name]); return; }
   const generation = soundGeneration;
   const later = (callback, delay) => setTimeout(() => { if (generation === soundGeneration) callback(); }, delay);
   const sounds = {

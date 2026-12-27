@@ -57,3 +57,59 @@ write('altFernando-v2',mix(1.3,(0,.9,cut('encendedor',.06,.18,.85)),(.09,.8,cut(
 # The steel sign planted on the ground, and swung back.
 write('altGerman-v2',mix(.85,(0,1,cut('chapa-3',.01,.75,.95)),(0,.9,cut('metal-golpe',.05,.8,.95)),(0,.7,cut('golpe-grave',0,.35)),(0,.5,cut('piedra-1',.005,.3)),(.12,.3,cut('metal-anillo',.03,.6,.9))))
 write('altGermanBack-v2',mix(.9,(0,1,cut('metal-golpe',.05,.85,1.15)),(0,.8,cut('chapa-2',.03,.7,1.05)),(0,.6,cut('metal-anillo',0,.8,.85)),(.05,.7,cut('golpe-aire-2',0,.24,.7)),(.18,.3,cut('chapa-cruje',.5,.4,1.1))))
+
+# --- First powers ------------------------------------------------------------
+write('beam-v2',mix(.95,(0,1,cut('soga-cruje',0,.3,.8)),(.02,.6,cut('metal-anillo',.03,.4,1.2)),(.06,.4,cut('cadena',.2,.3,1.1,fall=.12)),(.22,1,shape(swing(1,.62,1),(0,.4),(.35,1),(.6,.2)))),1.5)
+write('forklift-v2',mix(1.55,(0,.7,cut('bocina',0,.42)),(0,1,shape(cut('motor-ralenti',.2,1.5,1.45,rise=.03,fall=.35),(0,.5),(.35,1),(1.1,1),(1.5,.5))),(0,.6,shape(cut('motor-ralenti',1.2,1.5,2.05,rise=.2,fall=.4),(0,.1),(.5,1),(1.5,.4))),(.05,.35,cut('arrastre-metal',0,1.4,.9,rise=.1,fall=.4)),(.3,.3,cut('enganche-1',0,.5))),1.5,.3)
+write('concrete-v2',mix(1,(0,1,cut('chorro-2',.12,.35,.75)),(0,.8,cut('barro',0,.3,.75)),(.12,.7,cut('golpe-aire-2',0,.24,.7)),(.16,.8,cut('salpicon-1',.10,.55,.7)),(.3,.6,cut('visceras',.42,.65,.7,fall=.25)),(.42,.4,cut('chorro-1',.05,.5,.75,fall=.25))),1.5)
+flares=[layer for at,v in ((.12,1.25),(.25,1.4),(.38,1.1)) for layer in ((at,.8,cut('soplete',.05,.24,v,rise=.02,fall=.12)),(at,.7,cut('llama-calma',.06,.26,v,rise=.01,fall=.1)),(at,.5,cut('golpe-aire-1',0,.2,v)))]
+write('cigarettes-v3',mix(1,(0,.7,cut('encendedor',.06,.18,.9)),*flares,(.42,.8,cut('brasa-1',0,.55)),(.50,.7,cut('brasa-2',0,.5)),(.45,.5,cut('chamusco',0,.5,fall=.3))),1.7,.15)
+write('emberImpact-v3',mix(.6,(0,.9,cut('soplete',.05,.45,.95,fall=.25)),(0,.6,cut('llama-calma',.08,.5,1.2,fall=.25)),(0,.6,cut('bofetada',.02,.3,.9)),(0,.4,cut('golpe-cuerpo',0,.35)),(.03,.9,cut('brasa-3',.98,.55,1,fall=.2)),(.06,.7,cut('chamusco',0,.5,fall=.3))))
+# A row of planks clapped down: the task that cannot slip.
+write('critical-v2',mix(1,(0,1,cut('espada',.03,.4,.75)),(0,.8,cut('golpe-aire-2',0,.24,.6)),(.04,.9,cut('metal-anillo',.0,.7,1.25)),(.10,.5,cut('aire-hondo',.18,.7,1.2,rise=.03,fall=.25)),(.12,.4,cut('chapa-cruje',.48,.3,1.3))),1.4)
+
+# --- Second powers -----------------------------------------------------------
+# The sling runs out, two tons stop dead at .20 s, and the ball sweeps past.
+write('altAngel-v3',mix(1.35,(0,.8,cut('cadena',.1,.22,1.3,fall=.03)),(.18,1,cut('metal-golpe',.05,.8,.75)),(.18,.9,cut('chapa-2',.03,.7,.8)),(.18,.6,deep(.6)),(.18,.4,cut('cadena',.5,.4,1,fall=.3)),(.30,.9,shape(cut('aire-hondo',.15,1,.95),(0,.3),(.35,1),(1,.3))),(.36,.6,swing(1,.9,.9)),(.45,.5,cut('soga-cruje',0,.6,.7))))
+# Cloth strains and joints crack on the seven squeezes of the hug.
+write('altPrimitivo-v2',mix(1.1,(0,.7,cut('cuero-2',0,.55,.7)),(.5,.7,cut('cuero',0,.55,.7)),*[(i/7,.75+.04*i,cut(('guardia-1','ropa-2','guardia-3')[i%3],0,.2,.75)) for i in range(7)],
+  *[(i/7+.02,.55+.07*i,cut(f'hueso-{(3,6,5,4)[i%4]}',(.02,0,.18,.22)[i%4],.22,.8+.03*i,fall=.08)) for i in range(7)]))
+write('altPeluche-v2',mix(1.1,(0,.5,cut('golpe-aire-2',0,.2,.8)),(.05,1,cut('barro',0,.45,.7)),(.05,1,cut('toalla',.05,.4,.65)),(.06,.7,cut('salpicon-2',.07,.5,.75)),(.22,.7,cut('visceras',.42,.8,.65,fall=.35)),(.45,.5,cut('chorro-1',.6,.6,.7,fall=.3))))
+write('altPelucheHit-v2',mix(.5,(0,1,cut('barro',.04,.35,.95)),(0,.7,cut('golpe-cuerpo',.01,.3)),(.08,.7,cut('salpicon-3',.05,.35,.8)),(.16,.5,cut('visceras',1.5,.3,.8,fall=.15))))
+# A stopwatch arms the stance; the answer is a ruler crack and a stamp.
+write('altGabriel-v2',mix(.6,(0,.5,cut('ropa-1',.05,.35,1.1)),*[(.06+i*.12,.95 if i%2 else 1,cut('llave',0,.09,1.5 if i%2 else 1.9)) for i in range(4)],*[(.06+i*.12,.4,cut('encendedor',.09,.05,1.6)) for i in range(4)]),1.4,.06)
+write('altGabrielHit-v2',mix(.72,(0,1,cut('bofetada',.02,.3,1.25)),(0,.9,cut('madera-2',0,.4,1.5)),(0,.5,cut('metal-anillo',0,.6,1.1)),(.10,1,cut('patada-2',0,.4)),(.10,.7,cut('golpe-grave',0,.35))))
+# Claws over the ground after a short hiss.
+write('altMatias-v2',mix(1.2,(0,.7,cut('vapor',.35,.45,1.1,rise=.02,fall=.3)),*[(.10+i*.05,(.95 if i%2 else .75)*(1-i*.03),cut(f'paso-{("pasto-1","piedra-1","pasto-3","piedra-2")[i%4]}',(0,.05,.05,.05)[i%4],.09,2+.1*(i%3),fall=.05)) for i in range(20)],(.5,.35,cut('arrastre-grava',.5,.6,1.5,rise=.1,fall=.3))))
+# A hard case whirls out and back; then it bursts open and the clothes fly.
+turns=[(i*.0825,1 if i%2 else .22) for i in range(17)]
+write('altDario-v2',mix(1.35,(0,.7,cut('plastico-seco',0,.3,1.1)),(.03,.5,cut('llave',0,.12,.9)),(.02,1,shape(cut('aire-pesado-2',.62,1.3,.95,rise=.1,fall=.25),*turns)),(.02,.6,shape(cut('aire-pesado-1',.75,1.3,.8,rise=.1,fall=.25),*turns)),*[(.10+i*.33,.2,cut('enganche-2',.02,.18,1.7,fall=.1)) for i in range(3)]),1.5)
+write('altDarioHit-v2',mix(.85,(0,1,cut('plastico-golpe',0,.6,.95)),(0,.8,cut('patada-3',0,.4)),(.01,.6,cut('plastico-seco',0,.3,.9)),(.06,.7,cut('desgarro-1',.12,.25,1.9)),(.12,.8,cut('tela-2',.04,.4,.9)),(.25,.7,cut('ropa-1',0,.45)),(.42,.5,cut('ropa-2',0,.35,.9)),(.55,.4,cut('tela-1',.1,.3))))
+
+# --- Specials ----------------------------------------------------------------
+# Boots, the can poured out and dropped, the lighter, the flick, and at 3.35 s it all goes up.
+steps=[(at,.6,cut(f'paso-piedra-{1+i%2}',.04,.28)) for i,at in enumerate((.02,.24,.42,.60,.78,2.00,2.18))]
+write('fireSuper-v5',mix(5,*steps,(1.10,.35,cut('plastico-hueco',.08,.4,.8)),(1.14,.8,cut('volcado',0,.7,.85)),(1.42,.75,cut('volcado-2',0,.5,.8)),(1.62,.6,cut('volcado',.1,.5,.75)),(2.14,.9,cut('chapa-1',.005,.4,1.2)),(2.33,.5,cut('chapa-3',.01,.35,1.4)),
+  (2.36,1,cut('encendedor',.06,.18,.85)),(2.42,.5,cut('soplete',.05,.4,1,fall=.25)),(2.92,.7,cut('golpe-aire-2',0,.24,.7)),(3.0,.4,cut('llama-calma',.05,.4,1.4)),
+  (3.35,1.2,cut('explosion-fuego',.62,1.6,1,rise=.01,fall=.8)),(3.35,1.1,cut('llama-golpe',.04,1.6,.9,fall=.8)),(3.35,.9,deep(1)),(3.35,1.1,shape(cut('soplete',.05,1.6,.75),(0,1),(1.6,.35))),(3.4,.7,cut('vapor',.45,.8,.75,fall=.5)),(3.35,.8,cut('explosion-bosque',.01,1.5,1.1,fall=.7)),(3.6,.9,cut('brasa-3',.2,1.4,1,fall=.4)),(3.9,.6,cut('llama-calma',0,1.1,.7,fall=.5))),1.9,.35)
+# The siren warns until the closure slams down at 2.10 s.
+write('safetySuper-v2',mix(3.3,(0,.62,shape(cut('sirena',0,2.2,1,rise=.05,fall=.15),(0,1),(1.95,1),(2.1,.2))),(0,.35,cut('alarma',.05,1.4,.8,fall=.5)),(1.62,.7,swing(2,.6,1)),
+  (2.10,1.1,cut('choque-chapa',.03,1.1,.8,fall=.5)),(2.10,1,cut('metal-golpe',.05,.9,.8)),(2.10,.9,blast(1,.9)),(2.10,.8,deep(.9)),(2.28,.4,cut('chapa-1',.01,.6)),(2.35,.35,rubble(1,.9)),(2.55,.25,cut('metal-anillo',.03,.7,.7))),2,.3)
+# Three tasks slammed one after another, and the critical one (.55, .85, 1.15, 1.45 s).
+write('crash-v2',mix(2.2,(0,.5,cut('llave',0,.12,1.4)),*[(at-.17,.6,cut('golpe-aire-2',0,.24,.75)) for at in (.55,.85,1.15)],(.98,.6,swing(1,.6,.95)),*[(at,1,cut('tablas',.17,.4,v,fall=.15)) for at,v in ((.55,1.1),(.85,1),(1.15,.9))],*[(at,.9,cut(n,0,.35,v)) for at,n,v in ((.55,'patada-2',1.1),(.85,'patada-3',1.05),(1.15,'patada-2',.9))],*[(at,.35,cut('choque-chapa',.03,.3,1.2,fall=.2)) for at in (.55,.85,1.15)],
+  (1.45,1.1,cut('choque-chapa',.03,.7,.85,fall=.4)),(1.45,.9,cut('metal-golpe',.05,.7,.85)),(1.45,.8,deep(.7))),1.7,.3)
+
+# --- Body and menus ----------------------------------------------------------
+for i in range(3):write(f'guardHit-{"abc"[i]}-v1',mix(.35,(0,1,cut(f'guardia-{i+1}',0,.25,.9)),(0,.8,cut(('patada-2','golpe-cuerpo','patada-3')[i],0,.25,1.2)),(0,.4,cut('ropa-2',0,.25,1.1))),1.4,.08)
+write('jump-a-v1',mix(.45,(0,1,cut('paso-piedra-1',.04,.25)),(.03,.8,cut('tela-1',.12,.4,1.2))),1.2)
+write('jump-b-v1',mix(.45,(0,1,cut('paso-piedra-2',.04,.25,.95)),(.03,.8,cut('tela-2',.08,.35,1.2))),1.2)
+write('bodyRoll-v1',mix(.55,(0,.9,cut('ropa-1',0,.45)),(.08,.8,cut('golpe-cuerpo',0,.3,.9)),(.16,.6,cut('arrastre-cajon',0,.3,1.2,fall=.15)),(.3,.6,cut('ropa-2',0,.25))),1.3)
+write('bodySlam-v1',mix(.8,(0,1,cut('golpe-cuerpo',0,.45,.75)),(0,.8,cut('patada-3',0,.4,.8)),(0,.7,deep(.6)),(.04,.4,rubble(1,.7,.9))))
+write('uiMove-v1',mix(.14,(0,1,cut('llave',0,.13,1.3))),1,.04)
+write('uiConfirm-v1',mix(.5,(0,1,cut('enganche-2',0,.4,1.4)),(0,.8,cut('metal-anillo',0,.42,1.5)),(0,.6,cut('llave',0,.15,.9))),1.3)
+write('uiDenied-v1',mix(.2,(0,1,cut('madera-1',0,.18,1.6))),1.1,.06)
+write('ringBell-v1',mix(1.5,(0,1,cut('campana',0,1.4,1.75,fall=.7))),1.2,.5)
+write('winBell-v1',mix(2.1,*[(i*.24,.9,cut('campana',0,1.5,1.75,fall=.7)) for i in range(3)]),1.2,.6)
+write('loseBell-v1',mix(2.2,(0,1,cut('campana',0,2,.62,fall=1.2)),(0,.7,deep(1.2,.8))),1.2,.7)
+write('towerPan-v1',mix(.75,(0,1,shape(cut('aire-hondo',.15,.7,1.4),(0,.3),(.3,1),(.7,.1))),(.05,.35,cut('cadena',.2,.5,1.3,rise=.05,fall=.25))),1.1)
+write('towerStop-v1',mix(.7,(0,1,cut('enganche-1',0,.55)),(0,.8,cut('metal-golpe',.05,.55,1)),(0,.5,deep(.4))),1.3)

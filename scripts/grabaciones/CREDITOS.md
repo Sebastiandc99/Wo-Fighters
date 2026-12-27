@@ -7,9 +7,12 @@ Son grabaciones de Freesound, OpenGameArt, BigSoundBank y archive.org con licenc
 | `aire-hondo.ogg` | [Deep Whoosh #1](https://freesound.org/s/351256/) | Kinoton | ThatXliner/zenkoverse-pact |
 | `aire-pesado-1.ogg` | [Heavy Whoosh](https://freesound.org/s/730959/) | SoundBiterSFX | ThatXliner/zenkoverse-pact |
 | `aire-pesado-2.ogg` | [Heavy Whoosh](https://freesound.org/s/730959/) | SoundBiterSFX | ThatXliner/zenkoverse-pact |
+| `alarma.mp3` | [Factory Warning Buzzer](https://freesound.org/people/qubodup/sounds/832414/) | qubodup | Kreprep/GearView3D |
 | `arrastre-cajon.wav` | [Wooden Crate dragging on Concrete.mp3](https://freesound.org/people/matth3wc04/sounds/690010/) | matth3wc04 | vittorioromeo/quakevr |
 | `arrastre-grava.ogg` | [S36-15 Car skids; dirt.wav](https://freesound.org/people/craigsmith/sounds/675282/) | craigsmith | silasedel/gta-v2 |
+| `arrastre-metal.flac` | [crowbar metal drag on concrete scrape and handling.wav](https://freesound.org/people/kyles/sounds/452587/) | kyles | Kreprep/GearView3D |
 | `barro.ogg` | [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) | rubberduck | guthabbr0/subway-station-fps |
+| `bocina.mp3` | [05 Horn.wav](https://freesound.org/people/15HPanska_Ruttner_Jan/sounds/461679/) | 15HPanska_Ruttner_Jan | Kreprep/GearView3D |
 | `bofetada.ogg` | [Hitting in a Face](https://freesound.org/people/florianreichelt/sounds/460509/) | florianreichelt | silasedel/gta-v2 |
 | `brasa-1.ogg` | [campfire](https://freesound.org/s/350757/) | aerror | ThatXliner/zenkoverse-pact |
 | `brasa-2.ogg` | [campfire](https://freesound.org/s/350757/) | aerror | ThatXliner/zenkoverse-pact |
@@ -31,6 +34,7 @@ Son grabaciones de Freesound, OpenGameArt, BigSoundBank y archive.org con licenc
 | `corazon.ogg` | [Gore Impact - "LOT OF HEART"](https://freesound.org/people/magnuswaker/sounds/641046/) | magnuswaker | guthabbr0/subway-station-fps |
 | `cuchillo-melon.ogg` | [Knife Stab Melon.wav](https://freesound.org/people/jawbutch/sounds/344404/) | jawbutch | silasedel/gta-v2 |
 | `cuchillo-saca.ogg` | [Knife Stab Pull.wav](https://freesound.org/people/neilsher/sounds/411742/) | neilsher | silasedel/gta-v2 |
+| `cuero-2.ogg` | [Leather Creak / Stretching](https://freesound.org/s/536187/) | IENBA | ThatXliner/zenkoverse-pact |
 | `cuero.ogg` | [Leather Creak / Stretching](https://freesound.org/s/536187/) | IENBA | ThatXliner/zenkoverse-pact |
 | `desgarro-1.wav` | [Cabbage Rip.wav](https://freesound.org/people/neilsher/sounds/411683/), [Gore Tear 1](https://freesound.org/people/MalikArsYasakani/sounds/814734/) y [Bone Breaks (celery snaps)](https://freesound.org/people/ericnorcross81/sounds/574752/) | neilsher, MalikArsYasakani y ericnorcross | vittorioromeo/quakevr |
 | `desgarro-2.wav` | [Watermelon Ripping](https://freesound.org/people/CJspellsfish/sounds/697398/), [Cabbage Rip.wav](https://freesound.org/people/neilsher/sounds/411683/) y [Bones Breaking](https://freesound.org/people/FelixL-H/sounds/762893/) | CJspellsfish, neilsher y FelixL-H | vittorioromeo/quakevr |
@@ -55,6 +59,9 @@ Son grabaciones de Freesound, OpenGameArt, BigSoundBank y archive.org con licenc
 | `golpe-cuerpo.ogg` | [Punches and hits](https://freesound.org/people/DSPena/sounds/241950/) | DSPena | silasedel/gta-v2 |
 | `golpe-grave.ogg` | [Punches and hits](https://freesound.org/people/DSPena/sounds/241950/) | DSPena | silasedel/gta-v2 |
 | `golpe-metal-hondo.ogg` | [Metal Impact](https://freesound.org/people/Rickplayer/sounds/530486/) | Rickplayer | Kaesual/grudgelands |
+| `guardia-1.ogg` | [Grab 1](https://freesound.org/s/395328/) | ihitokage | ThatXliner/zenkoverse-pact |
+| `guardia-2.ogg` | [Grab 2](https://freesound.org/s/395333/) | ihitokage | ThatXliner/zenkoverse-pact |
+| `guardia-3.ogg` | [Grab 3](https://freesound.org/s/395332/) | ihitokage | ThatXliner/zenkoverse-pact |
 | `helice.ogg` | [Airplane Propeller Loop](https://freesound.org/people/modusmogulus/sounds/789390/) | modusmogulus | NatusPella/GDE-Groningen |
 | `hidraulico.flac` | [Industrial forklift hydraulics](https://freesound.org/people/peridactyloptrix/sounds/221925/) | peridactyloptrix | Kreprep/GearView3D |
 | `hueso-1.ogg` | [Fleshy Bone Break/Snap SFX](https://opengameart.org/content/fleshy-bone-breaksnap-sfx) | Zane Little Music | guthabbr0/subway-station-fps |
@@ -78,7 +85,14 @@ Son grabaciones de Freesound, OpenGameArt, BigSoundBank y archive.org con licenc
 | `metal-anillo.ogg` | [metal_rings_04](https://freesound.org/s/95275/) | Department64 | ThatXliner/zenkoverse-pact |
 | `metal-golpe.mp3` | [Metallic clang](https://freesound.org/people/tomwilkinson/sounds/568786/) | tomwilkinson | Kreprep/GearView3D |
 | `morron.ogg` | [Gore foley pepper](https://bigsoundbank.com/s2591.html) | Joseph SARDIN (BigSoundBank.com) | guthabbr0/subway-station-fps |
+| `motor-arranque.mp3` | [Forklift starting](https://freesound.org/people/soundman9826/sounds/570979/) | soundman9826 | Kreprep/GearView3D |
 | `motor-avion.ogg` | [G07-07_4 Engine Prop Starts](https://freesound.org/people/craigsmith/sounds/437851/) | craigsmith | NatusPella/GDE-Groningen |
+| `motor-ralenti.flac` | [forklift.wav](https://freesound.org/people/soundman9826/sounds/571002/) | soundman9826 | Kreprep/GearView3D |
+| `paso-pasto-1.ogg` | [Footsteps_Mountain_Boots_Grass_Mono](https://freesound.org/s/556042/) | Nox_Sound | ThatXliner/zenkoverse-pact |
+| `paso-pasto-2.ogg` | [Footsteps_Mountain_Boots_Grass_Mono](https://freesound.org/s/556042/) | Nox_Sound | ThatXliner/zenkoverse-pact |
+| `paso-pasto-3.ogg` | [Footsteps_Mountain_Boots_Grass_Mono](https://freesound.org/s/556042/) | Nox_Sound | ThatXliner/zenkoverse-pact |
+| `paso-piedra-1.ogg` | [Footsteps_Mountain_Boots_Rock_Sequence_Mono](https://freesound.org/s/558812/) | Nox_Sound | ThatXliner/zenkoverse-pact |
+| `paso-piedra-2.ogg` | [Footsteps_Mountain_Boots_Rock_Sequence_Mono](https://freesound.org/s/558812/) | Nox_Sound | ThatXliner/zenkoverse-pact |
 | `patada-2.ogg` | [Power Kick, Body Impact, 7x](https://freesound.org/people/Kinoton/sounds/586841/) | Kinoton | silasedel/gta-v2 |
 | `patada-3.ogg` | [Hits & Fight - Punching](https://freesound.org/people/Vrymaa/sounds/753427/) | Vrymaa | silasedel/gta-v2 |
 | `patada.ogg` | [Power Kick, Body Impact, 7x](https://freesound.org/people/Kinoton/sounds/586841/) | Kinoton | silasedel/gta-v2 |
@@ -95,12 +109,16 @@ Son grabaciones de Freesound, OpenGameArt, BigSoundBank y archive.org con licenc
 | `pomelo-3.ogg` | [Gore foley grapefruit](https://bigsoundbank.com/s2597.html) | Joseph SARDIN (BigSoundBank.com) | guthabbr0/subway-station-fps |
 | `pomelo-4.ogg` | [Gore foley grapefruit](https://bigsoundbank.com/s2599.html) | Joseph SARDIN (BigSoundBank.com) | guthabbr0/subway-station-fps |
 | `radio.ogg` | [Police Radio 02.wav](https://freesound.org/people/D.jones/sounds/527781/) | D.jones | DavidTorrijos/work-shelter-public |
+| `ropa-1.ogg` | [Jacket/Cloth Rustle 3](https://freesound.org/s/494789/) | brandondelehoy | ThatXliner/zenkoverse-pact |
+| `ropa-2.ogg` | [Jacket/Cloth Rustle 1](https://freesound.org/s/494791/) | brandondelehoy | ThatXliner/zenkoverse-pact |
 | `salpicon-1.ogg` | [8 wet squish, slurp impacts (impactsplat02)](https://opengameart.org/content/8-wet-squish-slurp-impacts) | Independent.nu / Johannes Pinter (submitted to OpenGameArt by qubodup) | guthabbr0/subway-station-fps |
 | `salpicon-2.ogg` | [8 wet squish, slurp impacts](https://opengameart.org/content/8-wet-squish-slurp-impacts) | qubodup | guthabbr0/subway-station-fps |
 | `salpicon-3.ogg` | [8 wet squish, slurp impacts](https://opengameart.org/content/8-wet-squish-slurp-impacts) | qubodup | guthabbr0/subway-station-fps |
+| `sirena.ogg` | [Whelen Yelp.wav](https://freesound.org/people/Jefflix/sounds/157866/) | Jefflix | silasedel/gta-v2 |
 | `soga-cruje.ogg` | [hamp rope creaks](https://freesound.org/s/231438/) | 6polnic | ThatXliner/zenkoverse-pact |
 | `soga.ogg` | [Rope Tightening](https://freesound.org/s/596513/) | EugeneEverett | ThatXliner/zenkoverse-pact |
 | `soplete.ogg` | [Gas Torch Light](https://freesound.org/s/244229/) | SyntaxSeed | ThatXliner/zenkoverse-pact |
+| `tablas.mp3` | [Wooden Planks Dropping on Concrete, Breaking Wood](https://freesound.org/people/TheLittleCrow/sounds/589866/) | TheLittleCrow | Kreprep/GearView3D |
 | `tajo-1.ogg` | [throatslashadd.wav](https://freesound.org/people/Abyssmal/sounds/35214/) | Abyssmal | silasedel/gta-v2 |
 | `tajo-2.ogg` | [throatslashadd.wav](https://freesound.org/people/Abyssmal/sounds/35214/) | Abyssmal | silasedel/gta-v2 |
 | `tela-1.ogg` | [Foley_Whoosh_Clothes](https://freesound.org/s/495390/) | Nox_Sound | ThatXliner/zenkoverse-pact |
