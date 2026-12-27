@@ -1,0 +1,59 @@
+"""Build the sounds of the powers of the 3D edition, and the props its
+fatalities handle, from real recordings (scripts/grabaciones/CREDITOS.md).
+Every cue keeps the length and the hits of the animation it belongs to.
+Usage: python scripts/build-power-audio.py [name …]
+"""
+import sys
+from foley import cut,mix,save,shape
+only=sys.argv[1:]
+def write(name,x,drive=1.7,tail=.12,**k):
+    if not only or name.rsplit('-v',1)[0] in only:save(name,x,drive,tail,**k)
+def deep(length=.9,speed=1):return cut('impacto-hondo',.06,length,speed,fall=.3)
+def blast(length=1.2,speed=1):return cut('dinamita',0,length,speed,fall=.4)
+def rubble(n,length=1,speed=1):return cut(f'escombro-{n}',.03,length,speed,fall=.4)
+def swing(n=2,length=.62,speed=1):
+    """A heavy pass through the air; it peaks about .35 s in."""
+    return cut(f'aire-pesado-{n}',.62/speed,length,speed,rise=.05,fall=.12)
+
+# --- Props of the fatalities -------------------------------------------------
+write('chainRun-v1',mix(1.3,(0,.9,cut('enganche-1',0,.5)),(.08,1,cut('cadena',0,1.1,1.05,rise=.08,fall=.25)),(.08,.35,cut('hidraulico',.2,1.15,.9,rise=.1,fall=.2)),(1.02,.6,cut('enganche-2',0,.28))))
+# Something heavy comes down: it lands .48 s in.
+write('airFall-v1',mix(.62,(0,1,shape(swing(2,.6,1.05),(0,.4),(.3,1),(.48,1),(.56,.1)))),1.4)
+write('woodHit-a-v1',mix(.6,(0,1,cut('madera-1',0,.3,.9)),(0,.9,cut('madera-2',0,.5,.85)),(0,.4,cut('golpe-grave',0,.3)),(.05,.3,cut('arrastre-cajon',.28,.2,1.1))))
+write('woodHit-b-v1',mix(.6,(0,.9,cut('madera-2',0,.55,.75)),(0,.8,cut('madera-1',0,.3,1.1)),(0,.4,cut('golpe-cuerpo',.01,.25)),(.03,.35,cut('hueso-3',.02,.25,1.2))))
+write('woodBreak-v1',mix(1.1,(0,1,cut('madera-1',0,.3,.7)),(0,.9,cut('madera-2',0,.6,.7)),(0,.6,deep(.8)),(0,.9,cut('hueso-1',.08,.7,.7)),(.06,.8,cut('hueso-3',.02,.3,.6)),(.15,.7,cut('hueso-5',.18,.4,.65)),(.28,.5,cut('madera-2',0,.4,1.15)),(.40,.4,cut('madera-1',0,.3,1.3)),(.1,.35,rubble(1,.9))))
+write('heavyStep-a-v1',mix(.65,(0,1,cut('golpe-grave',0,.45,.65)),(0,.7,deep(.55,.9)),(0,.5,cut('barro',.06,.35,.8)),(.03,.4,cut('piedra-2',0,.5,.8))))
+write('heavyStep-b-v1',mix(.65,(0,1,cut('golpe-cuerpo',0,.45,.65)),(0,.7,deep(.55,.8)),(0,.5,cut('patada-3',0,.35,.8)),(.04,.4,cut('piedra-3',0,.5,.75))))
+write('fireWhoosh-a-v1',mix(1.35,(0,.8,cut('llama-calma',0,1.2,.95,fall=.5)),(.02,.9,cut('llama-golpe',.04,1.3,1,rise=.05,fall=.6)),(.05,.5,cut('vapor',.3,.9,.8,rise=.1,fall=.4)),(.15,.7,cut('brasa-1',0,.7)),(.45,.6,cut('brasa-2',0,.7)),(.3,.4,cut('chamusco',0,.8,fall=.3))))
+write('fireWhoosh-b-v1',mix(1.35,(0,.9,cut('llamarada',.24,1,.9,rise=.05,fall=.3)),(0,.8,cut('llama-calma',.05,1.1,1.1,fall=.5)),(.08,.6,cut('soplete',.05,1.1,.8,fall=.4)),(.2,.7,cut('brasa-2',0,.7)),(.55,.6,cut('brasa-1',0,.7))))
+write('rocketLift-v1',mix(1.5,(0,.7,cut('llamarada',.24,1,.9,rise=.05,fall=.3)),(0,.8,shape(cut('soplete',.05,1.4,.65),(0,.6),(.25,1),(1.4,.4))),(.1,1,shape(cut('explosion-fuego',.55,1.4,.9,rise=.1,fall=.4),(0,.3),(.2,1),(1.4,.5))),(.22,.7,cut('vapor',.35,.9,.9,rise=.1,fall=.4))))
+write('lighter-v1',mix(.5,(0,1,cut('encendedor',.06,.18,.8)),(.12,.7,cut('soplete',.04,.35,1.1,fall=.2)),(.14,.4,cut('llama-calma',0,.35,1.4,fall=.2))))
+write('binSlam-v1',mix(.75,(0,1,cut('plastico-golpe',0,.6,.8)),(0,1,cut('plastico-hueco',.1,.5,.8)),(0,.7,cut('patada-3',0,.4)),(.02,.5,cut('enganche-2',0,.45)),(.16,.35,cut('plastico-seco',0,.4,.9))))
+write('tapeWrap-a-v1',mix(.5,(0,1,cut('cinta-1',0,.42,1.05)),(0,.7,cut('desgarro-1',.1,.3,1.5)),(.02,.5,cut('tela-2',.08,.35,1.2))),1.4)
+write('tapeWrap-b-v1',mix(.5,(0,1,cut('cinta-2',0,.42,1.05)),(.05,.7,cut('desgarro-2',.14,.3,1.5)),(.02,.5,cut('tela-1',.12,.35,1.2))),1.4)
+write('click-v1',mix(.22,(0,1,cut('llave',0,.2)),(.004,.5,cut('encendedor',.09,.06,1.3))),1.2,.05)
+write('bell-v1',mix(1.7,(0,1,cut('campana',0,1.7,1.5,fall=.6)),(0,.5,cut('campana',0,1.7,2.25,fall=.6))),1.1,.4)
+write('breaker-v1',mix(.55,(0,1,cut('enganche-2',0,.45,1.25)),(0,.8,cut('llave',0,.2,.8)),(.01,.6,cut('metal-anillo',.01,.4,1.1))))
+
+# --- Shared by powers and fatalities -----------------------------------------
+write('meleeSwing-a-v2',mix(.24,(0,1,cut('golpe-aire-1',0,.21))),1.2,.05)
+write('meleeSwing-b-v2',mix(.24,(0,1,cut('golpe-aire-2',0,.24))),1.2,.05)
+# Links whirl through the air and the chain cracks taut at .27 s.
+write('safetyChain-v2',mix(.82,(0,.6,cut('golpe-aire-2',0,.24,.8)),(.02,.55,shape(cut('cadena',.1,.3,1.35),(0,.2),(.24,1),(.3,.6))),(.27,1,cut('metal-anillo',0,.5,1.1)),(.27,.9,cut('bofetada',.02,.25,1.1)),(.27,.7,cut('metal-golpe',.05,.5,1.3)),(.31,.45,shape(cut('cadena',.6,.5,1.2),(0,1),(.5,.1)))))
+# A real officer on a real radio: two clipped words and the key let go.
+write('radioCall-v2',mix(.72,(0,.5,cut('llave',0,.1,1.2)),(.03,1,cut('radio',.24,.36,1,rise=.01,fall=.03)),(.38,.9,cut('radio',.68,.20,1,rise=.01,fall=.03)),(.57,.6,cut('radio',1.62,.11,1,rise=.005,fall=.03))),1.5,.04,low=250)
+# The sling runs out over the pulley, stops dead, and the load lands at 1.12 s.
+write('hookSuper-v3',mix(1.95,(0,1,cut('enganche-1',0,.5)),(0,.5,cut('metal-anillo',.01,.4,.9)),(.18,.55,shape(cut('cadena',0,.95,1.1,rise=.06),(0,.5),(.9,1),(.95,.7))),(.18,.2,cut('hidraulico',.2,.95,.9,rise=.1,fall=.1)),(.60,.6,swing(1,.6)),
+  (1.12,1.1,cut('metal-golpe',.05,.8,.85,fall=.3)),(1.12,.9,cut('choque-chapa',.03,.8,.9,fall=.3)),(1.12,.9,blast(.8)),(1.12,.7,deep(.8)),(1.12,.35,cut('golpe-metal-hondo',.06,.8,.9,fall=.3)),(1.32,.5,cut('chapa-2',.03,.5)),(1.50,.35,cut('metal-anillo',.01,.45,.8))),2)
+write('containerSuper-v3',mix(2.05,(0,1,cut('enganche-2',0,.5)),(.12,.6,cut('chapa-cruje',.45,.5,.9)),(.50,.8,swing(2,.7,.95)),
+  (1.12,1.1,cut('choque-chapa',.03,.9,.8,fall=.4)),(1.12,.8,cut('metal-golpe',.05,.9,.7,fall=.3)),(1.12,.9,blast(.9,.9)),(1.12,.8,deep(.9,.9)),(1.30,.5,rubble(1,.75)),(1.42,.4,cut('chapa-1',.01,.6)),(1.60,.25,cut('chapa-cruje',.45,.4,1.2))),2,.25)
+# Wet mix out of the hose, the crust cracking faster and faster, and the break.
+wet=[(.45+i*.15,.75,cut(n,a,.34,v,rise=.03,fall=.12)) for i,(n,a,v) in enumerate((('visceras',.42,.7),('barro',0,.8),('chorro-1',.05,.8),('visceras',1.0,.65),('barro',.03,.7),('chorro-1',.62,.75)))]
+crust=[(at,g,cut(n,.0 if n.startswith('piedra') else .02,.2,v,fall=.08)) for at,g,n,v in ((1.36,.45,'piedra-2',1.2),(1.47,.5,'hueso-3',.7),(1.56,.55,'piedra-3',1.1),(1.63,.6,'hueso-6',.7),(1.70,.65,'piedra-2',1),(1.76,.7,'hueso-3',.8),(1.81,.75,'piedra-3',.9),(1.86,.8,'hueso-6',.9))]
+write('concreteSuper-v3',mix(2.75,(0,1,cut('enganche-1',0,.45)),(.36,.7,cut('golpe-aire-2',0,.24,.8)),(.42,.55,cut('arrastre-grava',.2,.95,.85,rise=.08,fall=.2)),(.45,.5,cut('volcado',0,.72,.7)),*wet,*crust,
+  (1.90,1,blast(.85,.95)),(1.90,1,cut('piedra-1',.005,.33,.7)),(1.90,.8,deep(.8)),(1.92,.7,rubble(2,.8,.8)),(2.02,.6,rubble(1,.7)),(2.28,.8,cut('golpe-grave',0,.35,.8)),(2.28,.5,cut('piedra-2',0,.4,.9))),2,.25)
+# Lighter, flame, and a long breath of smoke let go.
+write('altFernando-v2',mix(1.3,(0,.9,cut('encendedor',.06,.18,.85)),(.09,.8,cut('soplete',.05,.45,.9,fall=.25)),(.10,.9,cut('llama-calma',0,1,1,fall=.5)),(.30,.8,shape(cut('vapor',.1,1,.62,rise=.15,fall=.4,high=4200),(0,.4),(.35,1),(1,.3))),(.25,.5,cut('brasa-1',0,.7))))
+# The steel sign planted on the ground, and swung back.
+write('altGerman-v2',mix(.85,(0,1,cut('chapa-3',.01,.75,.95)),(0,.9,cut('metal-golpe',.05,.8,.95)),(0,.7,cut('golpe-grave',0,.35)),(0,.5,cut('piedra-1',.005,.3)),(.12,.3,cut('metal-anillo',.03,.6,.9))))
+write('altGermanBack-v2',mix(.9,(0,1,cut('metal-golpe',.05,.85,1.15)),(0,.8,cut('chapa-2',.03,.7,1.05)),(0,.6,cut('metal-anillo',0,.8,.85)),(.05,.7,cut('golpe-aire-2',0,.24,.7)),(.18,.3,cut('chapa-cruje',.5,.4,1.1))))

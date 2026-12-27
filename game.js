@@ -471,10 +471,6 @@ const COMBAT_AUDIO = {
   critical: {src: "assets/jairo-critical-v1.mp3", volume: .8, start: 0, end: .95, loop: false},
   // Second powers of the 3D edition (scripts/build-alt-audio.py).
   ...Object.fromEntries(["altAngel","altPrimitivo","altPeluche","altPelucheHit","altGabriel","altGabrielHit","altFernando","altGerman","altGermanBack","altMatias","altDario","altDarioHit","radioCall"].map(name=>[name,{src:"assets/wo-"+name+(name==="altAngel"?"-v2.mp3":"-v1.mp3"),volume:name==="radioCall"?.5:["altAngel","altGerman","altGermanBack","altFernando"].includes(name)?1.2:.9,start:0,loop:false}])),
-  // Explosions of the special powers (scripts/build-super-audio.py).
-  ...Object.fromEntries(["superCharge","superFire","superCrush","superTech","superToxic","powerHit"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="powerHit"?.6:name==="superCharge"?.85:1,start:0,loop:false}])),
-  // Finishing stage and fatalities (scripts/build-fatality-audio.py).
-  ...Object.fromEntries(["finishHush","finishHim","fatalStart","fatalTitle","goreSplat","goreCrush","goreSlice","gorePeel","goreBones","goreCrunch","beastRoar","beastBurp","propeller"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:["finishHim","fatalTitle"].includes(name)?1.1:.85,start:0,loop:false}])),
   // Finishing order (Sebastian's own clip) and gong (scripts/build-announcer-audio.py).
   terminalo: {src:"assets/wo-terminalo-v3.mp3",volume:1.4,start:0,loop:false},
   versusGong: {src:"assets/wo-versusGong-v1.mp3",volume:1,start:0,loop:false},
@@ -503,6 +499,23 @@ let bodyFalls = 0;
 if(edition)for(const [name,volume] of [["barrierPush",.9],["barrierHit",1]])COMBAT_AUDIO[name]={src:`assets/wo-${name}-v1.mp3`,volume,start:0,loop:false};
 // Heraldo's 100% power is staged in another order there (scripts/build-fire-super.py).
 if(edition)COMBAT_AUDIO.fireSuper={...COMBAT_AUDIO.fireSuper,src:"assets/wo-fireSuper-v4.mp3"};
+// Fatalities, impacts and powers of the 3D edition are layered real recordings
+// (scripts/build-gore-audio.py, scripts/build-power-audio.py). A list of files
+// is the same action recorded several ways: they take turns, so no blow repeats.
+if(edition)for(const [name,volume,files] of [
+  ["finishHush",1.1,"finishHush-v2"],["finishHim",1.1,"finishHim-v2"],["fatalStart",1.2,"fatalStart-v2"],["fatalTitle",1.2,"fatalTitle-v2"],
+  ["goreSplat",1.15,"goreSplat-a-v2 goreSplat-b-v2 goreSplat-c-v2"],["goreCrush",1.15,"goreCrush-a-v2 goreCrush-b-v2 goreCrush-c-v2"],
+  ["goreSlice",1.2,"goreSlice-a-v2 goreSlice-b-v2"],["gorePeel",1.1,"gorePeel-a-v2 gorePeel-b-v2"],["goreBones",1,"goreBones-a-v2 goreBones-b-v2"],["goreCrunch",1.1,"goreCrunch-a-v2 goreCrunch-b-v2"],
+  ["beastRoar",1,"beastRoar-v2"],["beastBurp",1.1,"beastBurp-v2"],["propeller",.8,"propeller-v2"],["glassSmash",1.1,"glassSmash-v1"],
+  ["superCrush",1.1,"superCrush-v2"],["superFire",1.05,"superFire-v2"],["superTech",1.1,"superTech-v2"],["superToxic",1.1,"superToxic-v2"],["superCharge",1.05,"superCharge-v2"],["powerHit",.7,"powerHit-v2"],
+  ["forkliftImpact",.7,"forkliftImpact-v2"],["beamImpact",.85,"beamImpact-v2"],["concreteImpact",.8,"concreteImpact-v2"],
+  ["hookSuper",.95,"hookSuper-v3"],["containerSuper",.95,"containerSuper-v3"],["concreteSuper",1.05,"concreteSuper-v3"],["safetyChain",.95,"safetyChain-v2"],["radioCall",.55,"radioCall-v2"],
+  ["altFernando",1.1,"altFernando-v2"],["altGerman",1.05,"altGerman-v2"],["altGermanBack",1.05,"altGermanBack-v2"],["meleeSwing",.3,"meleeSwing-a-v2 meleeSwing-b-v2"],
+  ["chainRun",.8,"chainRun-v1"],["airFall",.9,"airFall-v1"],["woodHit",.95,"woodHit-a-v1 woodHit-b-v1"],["woodBreak",1.05,"woodBreak-v1"],["heavyStep",1.1,"heavyStep-a-v1 heavyStep-b-v1"],["fireWhoosh",.95,"fireWhoosh-a-v1 fireWhoosh-b-v1"],
+  ["rocketLift",1,"rocketLift-v1"],["lighter",.9,"lighter-v1"],["binSlam",1,"binSlam-v1"],["tapeWrap",1.1,"tapeWrap-a-v1 tapeWrap-b-v1"],["click",.8,"click-v1"],["bell",.6,"bell-v1"],["breaker",.9,"breaker-v1"]]){
+  const takes=files.split(" ").map(file=>({src:"assets/wo-"+file+".mp3",volume,start:0,loop:false}));
+  COMBAT_AUDIO[name]=takes[0];if(takes[1])takes[0].takes=takes;
+}
 // Each attack/projectile owns its own voice; removing one never stops another.
 const combatSounds = new Set();
 const EXTRA_AUDIO = {
@@ -3806,8 +3819,10 @@ function syncKOAudio() {
 }
 
 function loadCombatAudio(name) {
-  const cue = COMBAT_AUDIO[name];
-  if (!audioCtx || cue.buffer || cue.loading || typeof fetch !== "function") return;
+  for (const cue of COMBAT_AUDIO[name]?.takes || [COMBAT_AUDIO[name]]) loadCue(cue);
+}
+function loadCue(cue) {
+  if (!audioCtx || !cue || cue.buffer || cue.loading || typeof fetch !== "function") return;
   cue.loading = fetchGameAudio(cue.src,1)
     .then(buffer => { cue.buffer = buffer; syncCombatSounds(); })
     .catch(() => { /* A missing sound must never interrupt combat. */ })
@@ -3815,7 +3830,8 @@ function loadCombatAudio(name) {
 }
 
 function startCombatSound(name, elapsed = 0) {
-  const voice = { name, elapsed, source: null, gain: null, audibleAt: null };
+  const voice = { name, elapsed, source: null, gain: null, audibleAt: null }, cue = COMBAT_AUDIO[name];
+  if (cue?.takes) { cue.turn = ((cue.turn ?? -1) + 1) % cue.takes.length; voice.take = cue.takes[cue.turn]; }
   voice.netId = ++onlineSoundId;
   online?.audio("combat", name, voice.netId);
   combatSounds.add(voice);
@@ -3823,6 +3839,25 @@ function startCombatSound(name, elapsed = 0) {
   loadCombatAudio(name);
   syncCombatSounds();
   return voice;
+}
+
+// Several blows land on the same instant. Added up they would clip, a harsh
+// crackle; the 3D edition rounds the peaks off instead and leaves the rest as is.
+let combatBus = null;
+function combatOutput() {
+  if (!edition || !audioCtx.createWaveShaper) return audioCtx.destination;
+  if (combatBus?.context !== audioCtx) {
+    const input = audioCtx.createGain(), shaper = audioCtx.createWaveShaper(), RANGE = 6, KNEE = .55, TOP = .95;
+    input.gain.value = 1 / RANGE;
+    shaper.curve = Float32Array.from({length: 4097}, (_, i) => {
+      const x = (i / 2048 - 1) * RANGE, level = Math.abs(x);
+      return level < KNEE ? x : Math.sign(x) * (KNEE + (TOP - KNEE) * Math.tanh((level - KNEE) / (TOP - KNEE)));
+    });
+    shaper.oversample = "2x";
+    input.connect(shaper).connect(audioCtx.destination);
+    combatBus = {context: audioCtx, input};
+  }
+  return combatBus.input;
 }
 
 function disconnectCombatVoice(voice) {
@@ -3894,7 +3929,7 @@ function syncCombatSounds() {
   if (hitStop > 0 || muted || !audioCtx || audioCtx.state !== "running") return;
   for (const voice of combatSounds) {
     if(state !== "playing" && !([...BODY_FALLS,"fireScream","superFire","superThunder","superCrush","superTech","superToxic","arcBody","fatalTitle","goreBones","goreSplat"].includes(voice.name) && ["roundOver", "finished"].includes(state)) && !(voice.name==="versusGong" && state==="intro"))continue;
-    const cue = COMBAT_AUDIO[voice.name];
+    const cue = voice.take || COMBAT_AUDIO[voice.name];
     if (voice.source || !cue.buffer) continue;
     if (cue.loop === false && voice.elapsed >= Math.min(cue.end ?? cue.buffer.duration,cue.buffer.duration)-cue.start) continue;
     const source = audioCtx.createBufferSource();
@@ -3905,7 +3940,7 @@ function syncCombatSounds() {
     source.loopStart = cue.start;
     source.loopEnd = Math.min(cue.end ?? cue.buffer.duration, cue.buffer.duration);
     gain.gain.value = cue.volume * (voice.duck || 1);
-    source.connect(gain).connect(audioCtx.destination);
+    source.connect(gain).connect(combatOutput());
     voice.source = source;
     voice.gain = gain;
     voice.audibleAt = audioCtx.currentTime ?? voice.elapsed;
@@ -3917,7 +3952,7 @@ function advanceCombatSounds(dt) {
   for (const voice of combatSounds) {
     voice.elapsed += dt;
     if(voice.name==="fireScream" && voice.elapsed>=1.25){stopCombatSound(voice,true);continue;}
-    const cue=COMBAT_AUDIO[voice.name];
+    const cue=voice.take||COMBAT_AUDIO[voice.name];
     if(cue.loop===false && cue.buffer && voice.elapsed>=Math.min(cue.end??cue.buffer.duration,cue.buffer.duration)-cue.start) stopCombatSound(voice,true);
   }
   syncCombatSounds();

@@ -222,6 +222,21 @@ test("every sound of both finishers exists and is loaded before the fight",()=>{
     assert.deepEqual([...missing],[],kind+(fatal?" fatality":" finisher"));
   }
 });
+test("fatalities sound with recordings only: every file is there, takes alternate, and loud blows together are limited",()=>{
+  const fs=require("node:fs"),path=require("node:path"),g=arena("german","tren",400,470);
+  for(const src of g.run("Object.values(COMBAT_AUDIO).flatMap(c=>(c.takes||[c]).map(t=>t.src))"))assert.ok(fs.existsSync(path.join(__dirname,"..",src)),src);
+  assert.equal(new Set(g.run('[1,2,3].map(()=>startCombatSound("goreSplat").take.src)')).size,3);
+  for(const kind of KINDS)for(const fatal of [true,false]){
+    const f=arena(kind,kind==="tren"?"angel":"tren",400,470);f.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');f.tick(3);
+    f.run(`var beeps=[];const beep=sfx;sfx=n=>{beeps.push(n);return beep(n);};held.down=${fatal};performAction("special");held.down=false`);
+    for(let i=0;i<110&&f.run("finisher?.phase")==="act";i++)f.tick(.1);
+    assert.deepEqual([...f.run("beeps")].filter(n=>n!=="win"),[],kind+(fatal?" fatality":" finisher"));
+  }
+  const node=()=>({gain:{},connect(to){return to;}});g.sandbox.stage={...node(),destination:{},createGain:node,createWaveShaper:node};
+  const curve=[...g.run("audioCtx=stage;combatOutput();var shaper;stage.createWaveShaper=()=>shaper={connect(to){return to;}};combatBus=null;combatOutput();audioCtx=null;shaper.curve")];
+  assert.ok(Math.max(...curve)<=.95&&Math.min(...curve)>=-.95);
+  assert.ok(Math.abs(curve[2048+100]-6*100/2048)<1e-6,"a single sound passes untouched");
+});
 test("the finishing stage freezes, goes dark and only then takes orders",()=>{
   const open=()=>{const g=arena("angel","tren",400,470);g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');for(let i=0;i<60&&!g.run("!!finisher");i++)g.tick(1/60);return g;};
   const g=open(),x=g.run("cpu.x");
