@@ -136,3 +136,16 @@ test("long CPU fights of every fighter never lock or break the drawing",()=>{
     }
   }
 });
+test("every second power plays its own recorded sound and its impact",()=>{
+  const fs=require("node:fs"),path=require("node:path"),used=new Set();
+  for(const kind of KINDS){
+    const g=arena(kind,kind==="angel"?"german":"angel",400,{angel:480,primitivo:470,gabriel:470,peluche:585,dario:520,german:475}[kind]||490);
+    g.run('var heard=[];const start=startCombatSound;startCombatSound=(name,at)=>{heard.push(name);return start(name,at)};held.right=true;attack(player,"special")');
+    if(kind==="gabriel"){g.tick(.1);g.run('attack(cpu,"punch")');}
+    g.tick(2.2);
+    const cues=g.run("ALT_AUDIO")[kind],heard=[...g.run("heard")];
+    assert.ok(heard.includes(cues[0]),kind+" launch: "+heard);assert.ok(!used.has(cues[0]));used.add(cues[0]);
+    if(kind!=="primitivo")assert.ok(heard.includes(kind==="german"?"forkliftImpact":cues.at(-1)),kind+" impact: "+heard);
+    for(const cue of cues)assert.ok(fs.existsSync(path.join(__dirname,"..",g.run(`COMBAT_AUDIO.${cue}.src`))),cue);
+  }
+});

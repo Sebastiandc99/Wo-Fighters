@@ -461,6 +461,7 @@ const COMBAT_AUDIO = {
   fireScream: {src:"assets/wo-fireScream-v2.mp3",volume:.80,start:0,end:1.25,loop:false},
   // Common electric attacks use the exact Marechal lightning clip and playback settings.
   ...Object.fromEntries(["cable","voltaic"].map(name=>[name,{src:"assets/poder-rayo.mp3",volume:1.35,start:.035,end:1.69}])),
+  voltaicImpact: {src:"assets/wo-voltaicImpact-v1.mp3",volume:.9,start:0,loop:false},
   transformerSuper: {src:"assets/wo-transformerSuper-v1.mp3",volume:.9,start:0,loop:false},
   stormSuper: {src:"assets/wo-stormSuper-v1.mp3",volume:.92,start:0,loop:false},
   ...Object.fromEntries(["punchHit","kickHit","uppercutHit","bodyFall","meleeSwing"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="meleeSwing"?.28:.9,start:0,loop:false}])),
@@ -470,6 +471,8 @@ const COMBAT_AUDIO = {
   uppercutHit: {src:"assets/wo-uppercutPunch-v1.wav",volume:1,start:0,loop:false},
   bodyFall: {src:"assets/wo-bodyThud-v2.wav",volume:1.15,start:0,loop:false},
   critical: {src: "assets/jairo-critical-v1.mp3", volume: .8, start: 0, end: .95, loop: false},
+  // Second powers of the 3D edition (scripts/build-alt-audio.py).
+  ...Object.fromEntries(["altAngel","altPrimitivo","altPeluche","altPelucheHit","altTren","altLinares","altGabriel","altGabrielHit","altFernando","altGerman","altGermanBack","altMatias","altDario"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:["altAngel","altGerman","altGermanBack","altFernando"].includes(name)?1.2:.9,start:0,loop:false}])),
   crash: {src: "assets/jairo-crash-v1.mp3", volume: .8, start: 0, end: 1.8, loop: false},
   water: {src: "assets/paula-water-v2.mp3", volume: .85, start: 0, end: 2.5, loop: false},
   dog: {src: "assets/padrino-bark-v1.wav", volume: 1.15, start: 0, end: .58},
@@ -1882,6 +1885,7 @@ function attack(f, type, chainStep=null, forcedToken=null, bufferedDown=null) {
     f.specialSpawned = false;
     f.specialStyle = alt ? "alt" : f.kind === "dario" ? "personnelBus" : f.kind === "matias" ? "residues" : f.kind === "german" ? "safetyChain" : f.kind === "fernando" ? "cigarettes" : f.kind === "gabriel" ? "critical" : f.kind === "linares" ? "cable" : f.kind === "tren" ? "voltaic" : f.kind === "peluche" ? "concrete" : f.kind === "angel" ? "beam" : f.kind === "primitivo" ? "forklift" : f.kind === "jairo" ? (crash ? "crash" : "critical") : f.kind === "paula" ? "water" : f.kind === "padrino" ? "dog" : f.kind === "galante" ? "whip" : f.kind === "flor" ? "hockey" : f.kind === "facu" ? "boomerang" : f.kind === "sergio" ? (f.projectileToggle++ % 2 ? "bottle" : "meat") : f.kind === "tunki" ? "flowers" : f.kind === "marechal" ? "lightning" : "ki";
     if (COMBAT_AUDIO[f.specialStyle]) f.attackSound = startCombatSound(f.specialStyle);
+    if (alt) f.attackSound = startCombatSound(f.kind === "gabriel" ? "altGabriel" : "meleeSwing");
     if (alt && f.kind === "gabriel") f.counterTime = .56;
     f.vx = 0;
   } else if (f.kickStyle === "volley") {
@@ -1896,7 +1900,7 @@ function attack(f, type, chainStep=null, forcedToken=null, bufferedDown=null) {
   }
   if (["punch", "uppercut", "kick"].includes(type)) {
     f.attackSound = startCombatSound(roster.includes(f.kind) ? "meleeSwing" : f.kind === "sergio" && type === "punch" ? "belly" : "general");
-  } else if ((type !== "special" || !COMBAT_AUDIO[f.specialStyle]) && !(f.kind === "tren" && type === "roll")) sfx(type);
+  } else if (!alt && (type !== "special" || !COMBAT_AUDIO[f.specialStyle]) && !(f.kind === "tren" && type === "roll")) sfx(type);
   return true;
 }
 
@@ -2071,7 +2075,7 @@ function hit(target, damage, knockX, knockY, attacker, contact = {}) {
     addEffect("impact", contact.x ?? target.x, contact.y ?? target.y - 104, arcade ? melee && contact.attackType === "punch" ? "#ffe07a" : melee ? "#ff9b3d" : powerColor(attacker.kind) : powerColor(attacker.kind),
       arcade && melee ? {punch:36,kick:52,uppercut:64}[contact.attackType] || 40 : damage > 11 ? 57 : 38, .25);
     if (contact.attackType && !contact.projectile) startCombatSound(contact.attackType + "Hit");
-    else sfx("hit");
+    else { sfx("hit"); if (contact.sound) startCombatSound(contact.sound); }
     if(contact.chainFinisher){
       attacker.comboName=contact.chainName;attacker.comboTime=1.10;
       attacker.chainCooldown=.45;
@@ -3535,6 +3539,12 @@ const FIGHT_AUDIO = {
   dario:["personnelBus","personnelBusImpact","flightSuper"],
   matias:["residues","residuesImpact","lizardRain","lizardBite","environmentalCry"]
 };
+const ALT_AUDIO = {
+  angel:["altAngel","beamImpact"],primitivo:["altPrimitivo"],peluche:["altPeluche","altPelucheHit"],
+  tren:["altTren","voltaicImpact"],linares:["altLinares","voltaicImpact"],gabriel:["altGabriel","altGabrielHit"],
+  fernando:["altFernando","emberImpact"],german:["altGerman","altGermanBack","forkliftImpact"],matias:["altMatias","lizardBite"],
+  dario:["altDario","personnelBusImpact"]
+};
 const audioDecodes=[];
 const decodedAudio=new Map();
 let audioDecodeBusy=false;
@@ -3656,6 +3666,7 @@ function ensureAudio(fromGesture = false) {
     }
     for(const fighter of fighters)if(!fightAudioKinds.has(fighter.kind)) {
       for(const name of FIGHT_AUDIO[fighter.kind]||[])loadCombatAudio(name);
+      if(edition)for(const name of ALT_AUDIO[fighter.kind]||[])loadCombatAudio(name);
       fightAudioKinds.add(fighter.kind);
     }
   }
@@ -6096,7 +6107,8 @@ function beginGrapple(owner,target) {
   owner.actionTime=owner.actionDuration=grapple.duration+.24;
   for(const f of [owner,target]){f.vx=f.vy=0;f.queuedAction=null;f.queueTime=0;f.guarding=f.crouching=false;f.moveIntent=0;}
   target.action="hit";target.actionTime=target.actionDuration=2;target.moveSpec=null;target.lowAttack=target.airAttack=false;target.kickStyle=null;
-  sfx("roll");screenShake=Math.max(screenShake,2);
+  if(owner.grabBear)owner.attackSound=startCombatSound("altPrimitivo");else sfx("roll");
+  screenShake=Math.max(screenShake,2);
 }
 function pushApart(a,b) {
   const dir=Math.sign(b.x-a.x)||1;
@@ -6113,7 +6125,7 @@ function updateGrapple(dt) {
   const p=Math.min(1,g.age/g.duration),spacing=(stats[o.kind].width+stats[t.kind].width)*FIGHTER_SCALE*.86;
   if(g.bear){
     t.x=o.x+o.facing*spacing*.82;t.y=FLOOR-26*smoothstep(p/.25)-Math.abs(Math.sin(g.age*17))*5;
-    if(Math.floor(g.age*7)!==Math.floor((g.age-dt)*7)){screenShake=4;burst(t.x,t.y-95,"#ffd55b",5);sfx("hit");}
+    if(Math.floor(g.age*7)!==Math.floor((g.age-dt)*7)){screenShake=4;burst(t.x,t.y-95,"#ffd55b",5);}
   }else{
     const lift=smoothstep((p-.30)/.55);
     t.x=o.x+o.facing*spacing*lerp(1,.55,lift);t.y=FLOOR-88*lift;
@@ -6130,7 +6142,7 @@ function updateGrapple(dt) {
 // Second powers -------------------------------------------------------------
 function altHit(owner,damage,contact={}) {
   const t=rivalOf(owner),dir=contact.direction||owner.facing;
-  const landed=hit(t,damage,dir*(contact.knock??230),contact.lift||0,owner,{sourceX:owner.x,projectile:true,direction:dir,x:t.x,y:t.y-95,...contact});
+  const landed=hit(t,damage,dir*(contact.knock??230),contact.lift||0,owner,{sourceX:owner.x,projectile:true,direction:dir,x:t.x,y:t.y-95,sound:ALT_AUDIO[owner.kind].at(-1),...contact});
   const clean=landed&&t.action==="hit"&&t.health>0&&state==="playing"&&!finisher;
   if(clean&&contact.launch&&!t.knockdown&&!t.safetyHold&&!t.concreteHold)beginKnockdown(t,dir*300);
   return clean;
@@ -6139,17 +6151,17 @@ function launchAlt(f) {
   const d=f.facing,base={owner:f,style:"alt",alt:f.kind,age:0,life:2,x:f.x,y:FLOOR-100,prevX:f.x,prevY:FLOOR-100,vx:0,vy:0,spin:0,prevSpin:0,
     direction:d,originX:f.x,radius:26,damage:ALT_POWERS[f.kind].damage,contactDone:false};
   const add=extra=>projectiles.push({...base,...extra});
-  if(f.kind==="angel"){add({x:f.x+d*78,life:.62});sfx("special");}
+  if(f.kind==="angel"){add({x:f.x+d*78,life:.62});startCombatSound("altAngel");}
   if(f.kind==="peluche"){
     for(const p of projectiles)if(p.style==="alt"&&p.alt==="peluche"&&p.owner===f)p.life=Math.min(p.life,.2);
-    add({x:Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,f.x+d*185)),life:5.2});startCombatSound("concreteImpact");
+    add({x:Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,f.x+d*185)),life:5.2});startCombatSound("altPeluche");
   }
-  if(f.kind==="tren"){add({life:.34});f.invuln=Math.max(f.invuln,.08);sfx("electricEvade");}
-  if(f.kind==="linares"){add({life:.52});sfx("lightning");screenShake=Math.max(screenShake,6);}
-  if(f.kind==="fernando"){add({life:3.6});smokeBurst(f.x,FLOOR-80,26);sfx("teleport");}
-  if(f.kind==="german"){add({x:f.x+d*58,life:.60});sfx("confirm");}
-  if(f.kind==="matias"){add({x:f.x+d*60,y:FLOOR-14,vx:d*330,life:3.4,radius:22});sfx("move");}
-  if(f.kind==="dario"){add({x:f.x-d*40,vx:d*980,life:.74,radius:60});startCombatSound("personnelBus");}
+  if(f.kind==="tren"){add({life:.34});f.invuln=Math.max(f.invuln,.08);startCombatSound("altTren");}
+  if(f.kind==="linares"){add({life:.52});startCombatSound("altLinares");screenShake=Math.max(screenShake,6);}
+  if(f.kind==="fernando"){add({life:3.6});smokeBurst(f.x,FLOOR-80,26);startCombatSound("altFernando");}
+  if(f.kind==="german"){add({x:f.x+d*58,life:.60});startCombatSound("altGerman");}
+  if(f.kind==="matias"){add({x:f.x+d*60,y:FLOOR-14,vx:d*330,life:3.4,radius:22});startCombatSound("altMatias");}
+  if(f.kind==="dario"){add({x:f.x-d*40,vx:d*980,life:.74,radius:60});startCombatSound("altDario");}
 }
 function updateAlt(p,dt) {
   const o=p.owner,t=rivalOf(o),gone=()=>{const i=projectiles.indexOf(p);if(i>=0)projectiles.splice(i,1);};
@@ -6200,7 +6212,7 @@ function updateAlt(p,dt) {
       if(Math.abs(front-p.x)>96)continue;
       stopCombatSound(q.sound);projectiles.splice(i,1);
       projectiles.push({...p,alt:"stop",age:0,life:1.6,vx:p.direction*900,y:FLOOR-110,damage:Math.max(12,q.damage||20),contactDone:false,radius:20});
-      addEffect("impact",p.x,FLOOR-110,"#ff6b6b",60,.3);floatText("¡DEVUELTO!",o.x,FLOOR-215,"#ffd0c8");sfx("block");
+      addEffect("impact",p.x,FLOOR-110,"#ff6b6b",60,.3);floatText("¡DEVUELTO!",o.x,FLOOR-215,"#ffd0c8");startCombatSound("altGermanBack");
     }
     if(!p.contactDone&&touchable&&p.age>.02&&near(20)&&(t.x-o.x)*p.direction>0&&Math.abs(t.y-FLOOR)<90){p.contactDone=true;altHit(o,p.damage,{knock:420});}
   }
@@ -6264,7 +6276,7 @@ function counterStance(target,attacker,contact) {
   if(!contact.projectile&&Math.abs(attacker.x-target.x)<230){
     target.facing=Math.sign(attacker.x-target.x)||target.facing;
     attacker.invuln=0;attacker.guarding=false;
-    altHit(target,ALT_POWERS.gabriel.damage,{launch:true,unblockable:true});
+    altHit(target,ALT_POWERS.gabriel.damage,{launch:true,unblockable:true,sound:"altGabrielHit"});
     target.action="punch";target.moveSpec={startup:.01,active:.12,recovery:.18,pose:1,reach:110};
     target.actionDuration=target.actionTime=.31;target.attackLanded=true;
   }

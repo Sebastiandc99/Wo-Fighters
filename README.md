@@ -28,7 +28,7 @@ de `edition`, y en `arena/rincon.js`; las pruebas están en `tests/arcade.test.c
 | Acción | 1P | 2P | Celular | Mando |
 | --- | --- | --- | --- | --- |
 | Agarre (rompe la defensa) | H, o J + K | 6, o 7 + 8 | AGARRE | LB |
-| Segundo poder (30%) | adelante + L | adelante + 9 | adelante + PODER | adelante + Y |
+| Segundo poder (30%, con sonido propio) | adelante + L | adelante + 9 | adelante + PODER | adelante + Y |
 | Golpe propio | adelante + J | adelante + 7 | adelante + GOLPE | adelante + X |
 | Paso rápido | A A / D D | ← ← / → → | dos toques de palanca | dos toques |
 | Remate, al ver «¡TERMINALO!» | L | 9 | PODER | Y |
