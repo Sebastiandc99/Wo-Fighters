@@ -481,7 +481,7 @@ const COMBAT_AUDIO = {
   // Explosions of the special powers (scripts/build-super-audio.py).
   ...Object.fromEntries(["superCharge","superFire","superThunder","superCrush","superTech","superToxic","powerHit","arcShot","arcBody","arcStorm"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="powerHit"?.6:name==="superCharge"?.85:1,start:0,loop:false}])),
   // Finishing stage and fatalities (scripts/build-fatality-audio.py).
-  ...Object.fromEntries(["finishHim","fatalStart","fatalTitle","goreSplat","goreCrush","goreSlice","gorePeel","goreBones","goreCrunch","beastRoar","beastBurp","propeller"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:["finishHim","fatalTitle"].includes(name)?1.1:.85,start:0,loop:false}])),
+  ...Object.fromEntries(["finishHush","finishHim","fatalStart","fatalTitle","goreSplat","goreCrush","goreSlice","gorePeel","goreBones","goreCrunch","beastRoar","beastBurp","propeller"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:["finishHim","fatalTitle"].includes(name)?1.1:.85,start:0,loop:false}])),
   crash: {src: "assets/jairo-crash-v1.mp3", volume: .8, start: 0, end: 1.8, loop: false},
   water: {src: "assets/paula-water-v2.mp3", volume: .85, start: 0, end: 2.5, loop: false},
   dog: {src: "assets/padrino-bark-v1.wav", volume: 1.15, start: 0, end: .58},
@@ -3513,6 +3513,10 @@ function updateHud() {
     // Controls and round text step aside once the fight is under way.
     hudClass(ui.gameScreen, "clean", state !== "intro" && state !== "paused" && (match.round > 1 || roundTime < ROUND_SECONDS - 6 || !!finisher || state !== "playing"));
     hudClass(ui.gameScreen, "cinematic", !!workCinematic || !!finisher);
+    hudClass(ui.gameScreen, "finishing", !!finisher && state === "playing");
+    const choosing = finisher?.phase === "wait" && finisher.age >= fatality.OPEN && state === "playing" && humanFighter(finisher.owner) ? finisher.owner === player ? 1 : 2 : 0;
+    hudClass(ui.gameScreen, "choose-1", choosing === 1);
+    hudClass(ui.gameScreen, "choose-2", choosing === 2);
     hudClass(ui.gameScreen, "versus-card", vsTime > 0 && state === "intro");
   }
   hudClass(ui.abilityBtn,"ready",controlled.power>=30&&controlled.specialCooldown===0);
@@ -6542,18 +6546,26 @@ function counterStance(target,attacker,contact) {
 
 // Finisher ------------------------------------------------------------------
 function beginFinisher(winner) {
-  finisher={owner:winner,target:rivalOf(winner),phase:"wait",age:0,time:0,cpuAt:humanFighter(winner)?Infinity:1.8+Math.random()*.6};
-  const {owner:o,target:t}=finisher;grapple=null;
+  finisher={owner:winner,target:rivalOf(winner),phase:"wait",age:0,time:0,cpuAt:humanFighter(winner)?Infinity:fatality.OPEN+.5+Math.random()*.6};
+  // The deciding blow stays frozen for a moment, so the winner keeps its pose.
+  const t=finisher.target;grapple=null;
+  for(const f of fighters){stopFighterSound(f);f.invuln=99;f.health=Math.max(0,f.health);f.vx=0;}
+  t.knockdown=null;t.action="hit";t.actionTime=t.actionDuration=99;
+  suspendCombatSounds(false);pauseMusic();fatality.begin(finisher);screenShake=12;
+}
+function releaseFinisher() {
+  const {owner:o,target:t}=finisher;
   for(const f of fighters){
-    stopFighterSound(f);resetMeleeChain(f);f.queuedAction=null;f.queueTime=0;f.moveIntent=0;f.vx=0;f.moveSpec=null;f.kickStyle=null;
-    f.lowAttack=f.airAttack=f.guarding=f.crouching=false;f.safetyHold=f.concreteHold=f.concreteCoat=f.electricCoat=0;f.slowTime=0;f.smokeHide=0;f.invuln=99;f.health=Math.max(0,f.health);
+    resetMeleeChain(f);f.queuedAction=null;f.queueTime=0;f.moveIntent=0;f.vx=0;f.moveSpec=null;f.kickStyle=null;
+    f.lowAttack=f.airAttack=f.guarding=f.crouching=false;f.safetyHold=f.concreteHold=f.concreteCoat=f.electricCoat=0;f.slowTime=0;f.smokeHide=0;
   }
   o.action="idle";o.actionTime=0;t.knockdown=null;t.action="hit";t.actionTime=t.actionDuration=99;
-  if(!o.grounded){o.y=FLOOR;o.vy=0;o.grounded=true;}
-  suspendCombatSounds(false);pauseMusic();fatality.begin(finisher);screenShake=8;
 }
 function performFinisher(fatal=false) {
   if(finisher?.phase!=="wait")return false;
+  // Nothing answers until the options are on screen: whoever was mashing a
+  // power would waste the moment. A fatality asked for a little early waits.
+  if(finisher.age<fatality.OPEN){if(fatal&&finisher.age>fatality.SLAM)finisher.queued=true;return false;}
   if(fatal){fatality.start(finisher);return true;}
   const {owner:o,target:t}=finisher;
   finisher.phase="act";finisher.age=0;ui.announcement.classList.remove("show");
@@ -6569,6 +6581,12 @@ function updateFinisher(dt) {
   const s=finisher,{owner:o,target:t}=s;
   if(projectiles.length){projectiles.forEach(p=>stopCombatSound(p.sound));projectiles=[];}
   s.age+=dt;
+  if(s.phase==="wait"&&s.age<fatality.FREEZE){
+    // The blow finishes stretching out and then holds still.
+    if(o.moveSpec&&o.actionDuration-o.actionTime<o.moveSpec.startup+o.moveSpec.active*.6)o.actionTime=Math.max(0,o.actionTime-dt);
+    updateParticles(dt*.2);updateEffects(dt*.2);updateCamera(dt);advanceCombatSounds(dt);screenShake=Math.max(0,screenShake-dt*20);return;
+  }
+  if(!s.released){s.released=true;releaseFinisher();}
   for(const f of fighters){
     f.animClock+=dt;f.flash=Math.max(0,f.flash-dt);
     if(!f.grounded)integrateBody(f,dt);else{f.y=FLOOR;f.vx=0;}
@@ -6576,7 +6594,9 @@ function updateFinisher(dt) {
   if(s.phase==="wait"){
     o.facing=Math.sign(t.x-o.x)||o.facing;
     if(humanFighter(o)&&fighterInput(o).down)s.downAt=s.age;
-    if(s.age>=s.cpuAt&&t.grounded)performFinisher(Math.random()<.5);
+    if(s.age>=fatality.SLAM&&s.age-dt<fatality.SLAM){startCombatSound("finishHim");screenShake=16;}
+    if(s.queued&&s.age>=fatality.OPEN)performFinisher(true);
+    else if(s.age>=s.cpuAt&&t.grounded)performFinisher(Math.random()<.5);
     else if(s.age>=fatality.WAIT){s.phase="skip";}
   }else if(s.fatal)fatality.update(s,dt);
   else if(s.phase==="act"){

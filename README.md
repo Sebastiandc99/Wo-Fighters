@@ -43,7 +43,7 @@ de `edition`, y en `arena/rincon.js`; las pruebas están en `tests/arcade.test.c
 - Los sonidos nuevos salen de `scripts/build-alt-audio.py` y `scripts/build-super-audio.py`.
 - Balance de la edición 3D: la cadena de Germán hace 8 de daño base e inmoviliza 2 s; el cable de Linares hace 28.
 - Los rayos se dibujan en `arena/electric.js`: arcos fractales con profundidad.
-- El K.O. que decide la pelea, también con un súper, abre la etapa «¡TERMINALO!»: seis segundos para elegir. La CPU hace una fatality la mitad de las veces.
+- El K.O. que decide la pelea, también con un súper, abre la etapa «¡TERMINALO!»: el golpe se congela, el escenario queda a oscuras, cae el cartel y recién entonces aparecen las dos opciones, con seis segundos y medio para elegir. Antes de que aparezcan los botones no hacen nada (la fatality pedida con el cartel en pantalla queda anotada). La CPU hace una fatality la mitad de las veces.
 - Las diez fatalities están en `arena/fatality.js` y sus sonidos en `scripts/build-fatality-audio.py`. La sangre se apaga desde la pausa (SANGRE: NO) y queda guardada. Las caras nunca se alteran.
 - Agacharse no esquiva los poderes: hay que cubrirse. Agachado y cubierto se bloquean todos los que se pueden bloquear.
 - La pantalla de VS (`arena/versus.js`) usa recortes de los retratos originales, hechos con `scripts/build-versus-art.py`, sobre el escenario elegido.

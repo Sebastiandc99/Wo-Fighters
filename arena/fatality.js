@@ -8,7 +8,9 @@ const fatality = (() => {
     tren:{name:'RADIOGRAFÍA',length:6.2},linares:{name:'FUEGO ARTIFICIAL',length:6},gabriel:{name:'RUTA CRÍTICA',length:5.8},
     fernando:{name:'ÚLTIMA PITADA',length:6.2},german:{name:'CLAUSURADO',length:5.2},matias:{name:'BANQUETE',length:6.4},dario:{name:'VUELO DIRECTO',length:6.4}
   };
-  const WAIT=6;
+  // The blow freezes, everything goes black, the order lands, and only then the
+  // options open. LEAD is the blackout before the fatality itself.
+  const FREEZE=.6,SLAM=1.45,OPEN=2.6,CHOICE=6.5,WAIT=OPEN+CHOICE,LEAD=.75;
   let blood=true;
   try{blood=localStorage.getItem('wo-blood')!=='no';}catch(_){}
   function setBlood(on){blood=on;try{localStorage.setItem('wo-blood',on?'yes':'no');}catch(_){}}
@@ -378,9 +380,9 @@ const fatality = (() => {
   const aircraft=(s,t)=>{const q=clamp((t-.15)/1.05),go=t>2.75?(t-2.75)**2*1250:0,px=s.x+s.dir*(-900*(1-q)**1.6-26+Math.min(30,Math.max(0,t-1.2)*20)+go),x=px-s.dir*112,y=FLOOR-74-(t>2.75?(t-2.75)*42:0);return {x,y,a:-s.dir*(t>2.75?(t-2.75)*.12:0),px,py:FLOOR-92-(t>2.75?(t-2.75)*42:0)};};
 
   // Flow -------------------------------------------------------------------------
-  function begin(s){reset();s.downAt=-9;s.H=bodyHeight(s.target);startCombatSound('finishHim');}
+  function begin(s){reset();s.downAt=-9;s.H=bodyHeight(s.target);startCombatSound('finishHush');}
   function start(s){
-    const o=s.owner,t=s.target;s.fatal=true;s.phase='act';s.age=0;s.length=LIST[o.kind].length;s.H=bodyHeight(t);ui.announcement.classList.remove('show');
+    const o=s.owner,t=s.target;s.fatal=true;s.phase='act';s.age=-LEAD;s.length=LIST[o.kind].length;s.H=bodyHeight(t);ui.announcement.classList.remove('show');
     const d=s.dir=Math.sign(t.x-o.x)||o.facing;
     // Centre the scene: enough floor on both sides for blood and props.
     const middle=(STAGE_LEFT+STAGE_RIGHT)/2;t.x=Math.max(FIGHTER_LEFT+190,Math.min(FIGHTER_RIGHT-190,t.x));o.x=Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,t.x-d*200));
@@ -400,15 +402,20 @@ const fatality = (() => {
   }
   // Behind the fighters: the arena goes dark so only the two of them count.
   function drawBack(s){
-    const wait=s.phase==='wait',q=wait?ease(s.age,0,.5):s.fatal||s.phase==='act'?1:0;if(!wait&&!s.fatal)return;
-    ctx.save();ctx.fillStyle=s.fatal?'rgba(20,0,6,.66)':'rgba(6,4,20,'+.62*q+')';ctx.fillRect(-400,-500,STAGE_RIGHT+900,1300);
-    const x=wait?s.target.x:s.x;ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.5*q;edition.glow(x,FLOOR+4,250,34,s.fatal?'#8a0f1c':'#6a5bd8');for(let i=1;i<=7;i++){const w=i/7;ctx.globalAlpha=.035*q;ctx.fillStyle='#b6adff';ctx.beginPath();ctx.moveTo(x-46*w,-300);ctx.lineTo(x+46*w,-300);ctx.lineTo(x+190*w,FLOOR+14);ctx.ellipse(x,FLOOR+14,190*w,18*w,0,0,Math.PI);ctx.fill();}
+    const wait=s.phase==='wait',act=!s.fatal&&!wait;
+    // Night falls in two steps: at once with the blow, then completely.
+    const q=wait?1:s.fatal?1:s.phase==='act'?1-ease(s.age,2,.5):0,dark=wait?Math.min(1,s.age/.12)*.74+.22*ease(s.age,.25,.6):s.fatal?.95:.86*q;
+    if(dark<=0)return;
+    ctx.save();ctx.fillStyle=s.fatal?'rgba(9,0,4,'+dark+')':'rgba(2,1,8,'+dark+')';ctx.fillRect(-400,-500,STAGE_RIGHT+900,1300);
+    if(act){ctx.restore();return;}
+    const x=wait?s.target.x:s.x;ctx.globalCompositeOperation='lighter';if(wait)for(const f of [s.owner,s.target]){ctx.globalAlpha=.34*ease(s.age,FREEZE,.7);edition.glow(f.x,FLOOR-s.H*.5,150,190,f===s.target?'#a3121c':'#3a3f86');}
+    const lit=wait?ease(s.age,FREEZE,.7):1;ctx.globalAlpha=.5*lit;edition.glow(x,FLOOR+4,250,34,s.fatal?'#8a0f1c':'#6a5bd8');for(let i=1;i<=7;i++){const w=i/7;ctx.globalAlpha=.04*lit;ctx.fillStyle=wait?'#ff8f8f':'#b6adff';ctx.beginPath();ctx.moveTo(x-46*w,-300);ctx.lineTo(x+46*w,-300);ctx.lineTo(x+190*w,FLOOR+14);ctx.ellipse(x,FLOOR+14,190*w,18*w,0,0,Math.PI);ctx.fill();}
     ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
     if(s.fatal){drawFloor();SCENES[s.owner.kind].back?.(s,clock(s));}
     ctx.restore();
   }
   function drawFront(s){
-    if(s.phase==='wait'){ // stars around the head: beaten, standing, defenceless
+    if(s.phase==='wait'){if(s.age<FREEZE+.15)return; // stars around the head: beaten, standing, defenceless
       const t=stageTime,x=s.target.x-s.target.facing*s.H*.30+Math.sin(t*3.4)*14,y=FLOOR-s.H+4;ctx.save();
       for(let i=0;i<5;i++){const a=t*4.2+i*1.257,z=Math.sin(a),r=(7+3*z);ctx.globalAlpha=.6+.4*z;ctx.fillStyle='#ffe15a';ctx.strokeStyle='#6d4b00';ctx.lineWidth=1.5;ctx.save();ctx.translate(x+Math.cos(a)*42,y+z*11);ctx.rotate(t*3+i);ctx.beginPath();for(let k=0;k<10;k++){const b=k*Math.PI/5,l=k%2?r*.45:r;ctx.lineTo(Math.cos(b)*l,Math.sin(b)*l);}ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
       ctx.restore();return;
@@ -424,17 +431,29 @@ const fatality = (() => {
   function drawOverlay(s){
     ctx.save();ctx.lineJoin='round';
     if(s.phase==='wait'){
-      const q=ease(s.age,0,.25),pulse=1+.035*Math.sin(s.age*9),touch=document.body.classList.contains('touch-device'),slot=s.owner===player;
-      ctx.save();ctx.translate(480,146);ctx.scale(lerp(2.4,1,q)*pulse,lerp(2.4,1,q)*pulse);ctx.globalAlpha=q;ctx.textAlign='center';ctx.font='400 88px "KP Display", Impact, sans-serif';
-      const g=ctx.createLinearGradient(0,-64,0,8);g.addColorStop(0,'#ffe98a');g.addColorStop(.45,'#ff7a1c');g.addColorStop(1,'#c30d12');ctx.lineWidth=17;ctx.strokeStyle='#170206';ctx.strokeText('¡TERMINALO!',0,0);ctx.fillStyle=g;ctx.fillText('¡TERMINALO!',0,0);ctx.restore();
-      if(humanFighter(s.owner)&&s.age>.45){
-        const p=ease(s.age,.45,.25);ctx.globalAlpha=p;ctx.fillStyle='rgba(6,6,16,.86)';ctx.strokeStyle='#e33a2f';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(238,500-28*p,484,62,12);ctx.fill();ctx.stroke();
-        const y=500-28*p+26,down=touch?'↓':slot?'S':'↓',power=touch?'★':slot?'L':'9';
-        const on=.75+.25*Math.sin(s.age*10);
-        key(276,y,down);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='900 24px Arial, sans-serif';ctx.fillText('+',311,y+8);key(346,y,power);
-        ctx.textAlign='left';ctx.font='400 34px "KP Display", Impact, sans-serif';ctx.globalAlpha=p*on;ctx.fillStyle='#ff4b3e';ctx.fillText('FATALITY',380,y+12);ctx.globalAlpha=p;
-        key(568,y,power);ctx.font='400 27px "KP Display", Impact, sans-serif';ctx.fillStyle='#ffd45c';ctx.textAlign='left';ctx.fillText('REMATE',600,y+10);
-        ctx.fillStyle='#3a1114';ctx.fillRect(252,y+27,456,5);ctx.fillStyle='#ff4b3e';ctx.fillRect(252,y+27,456*clamp(1-s.age/WAIT),7);
+      const t=s.age,touch=document.body.classList.contains('touch-device'),slot=s.owner===player;
+      const flash=1-t/.16;if(flash>0){ctx.globalAlpha=flash*.85;ctx.fillStyle='#fff';ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);}
+      ctx.globalAlpha=1;const bar=38*ease(t,.3,.5);ctx.fillStyle='#000';ctx.fillRect(0,0,VIEW_WIDTH,bar);ctx.fillRect(0,VIEW_HEIGHT-bar,VIEW_WIDTH,bar);
+      if(t>SLAM){
+        // It lands huge, stays, and then makes room for the options.
+        const hitQ=clamp((t-SLAM)/.13),up=ease(t,OPEN-.32,.32),beat=1+.03*Math.sin((t-SLAM)*8),size=lerp(3.4,1,hitQ)*lerp(1.78,1.02,up)*beat;
+        const red=1-(t-SLAM-.1)/.35;if(hitQ>=1&&red>0){ctx.globalAlpha=red*.55;ctx.fillStyle='#d1000f';ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);}
+        ctx.save();ctx.translate(480,lerp(232,122,up));ctx.scale(size,size);ctx.globalAlpha=hitQ;ctx.textAlign='center';ctx.font='400 92px "KP Display", Impact, sans-serif';
+        const hot=.5+.5*Math.sin((t-SLAM)*11),g=ctx.createLinearGradient(0,-66,0,8);g.addColorStop(0,hot>.5?'#fff3b8':'#ffd75c');g.addColorStop(.45,hot>.5?'#ff5a1c':'#ff2a18');g.addColorStop(1,'#a5000c');
+        ctx.lineWidth=18;ctx.strokeStyle='#000';ctx.strokeText('¡TERMINALO!',0,0);ctx.lineWidth=6;ctx.strokeStyle='#5c0007';ctx.strokeText('¡TERMINALO!',0,0);ctx.fillStyle=g;ctx.fillText('¡TERMINALO!',0,0);ctx.restore();
+      }
+      if(humanFighter(s.owner)&&t>OPEN){
+        const p=ease(t,OPEN,.22),down=touch?'↓':slot?'S':'↓',power=touch?'★':slot?'L':'9',on=.5+.5*Math.sin((t-OPEN)*9),top=540-74*p;
+        // The fatality gets the large, lit half; the short finisher, the other one.
+        ctx.save();if(touch){ctx.translate(204,540);ctx.scale(.84,.84);ctx.translate(-196,-540);} // clear of the round buttons
+        ctx.globalAlpha=p;ctx.fillStyle='rgba(8,3,8,.96)';ctx.strokeStyle='rgb('+Math.round(lerp(150,255,on))+',34,30)';ctx.lineWidth=4;ctx.beginPath();ctx.roundRect(196,top,358,60,12);ctx.fill();ctx.stroke();
+        ctx.strokeStyle='#7d6326';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(566,top,198,60,12);ctx.fill();ctx.stroke();
+        const y=top+28;key(230,y,down);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='900 26px Arial, sans-serif';ctx.fillText('+',267,y+9);key(304,y,power);
+        ctx.textAlign='left';ctx.lineWidth=7;ctx.strokeStyle='#1a0003';ctx.font='400 47px "KP Display", Impact, sans-serif';ctx.fillStyle=on>.5?'#ff4a3c':'#e01020';ctx.strokeText('FATALITY',338,y+17);ctx.fillText('FATALITY',338,y+17);
+        key(598,y,power);ctx.font='400 28px "KP Display", Impact, sans-serif';ctx.fillStyle='#ffd45c';ctx.textAlign='left';ctx.fillText('REMATE',630,y+11);
+        const left=clamp(1-(t-OPEN)/CHOICE);ctx.fillStyle='#2b0a0d';ctx.fillRect(196,top-13,568,7);ctx.fillStyle=left<.3?'#ff2a1c':'#ffb52e';ctx.fillRect(196,top-13,568*left,7);ctx.restore();
+        const text=touch?'PALANCA ABAJO Y TOCÁ PODER':slot?'MANTENÉ S Y APRETÁ L':'MANTENÉ ↓ Y APRETÁ 9';
+        ctx.textAlign='center';ctx.font='900 21px Arial, sans-serif';ctx.lineWidth=6;ctx.strokeStyle='#000';ctx.fillStyle='#fff';ctx.strokeText(text,480,160);ctx.fillText(text,480,160);
       }
     }else if(s.fatal){
       for(const l of lens){ // blood on the glass, sliding down
@@ -447,6 +466,9 @@ const fatality = (() => {
         ctx.fill();ctx.fillStyle='rgba(255,200,200,.30)';ctx.beginPath();ctx.ellipse(l.x-R*.3,l.y-R*.36,R*.26,R*.10,-.5,0,6.29);ctx.fill();
       }
       ctx.globalAlpha=1;
+      if(s.age<0&&s.phase==='act'){ // blackout: one red flash, then the scene opens
+        const q=(s.age+LEAD)/LEAD;ctx.globalAlpha=q<.14?1:1-ease(q,.55,.45);ctx.fillStyle=q<.14?'#c4000e':'#000';ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);ctx.globalAlpha=1;
+      }
       const h=34*ease(s.phase==='done'?9:s.age,0,.3);ctx.fillStyle='#050208';ctx.fillRect(0,VIEW_HEIGHT-h,VIEW_WIDTH,h);
       const t=s.phase==='done'?9:s.age-s.length+1.75;
       if(t>0&&!(s.phase==='done'&&resultElapsed>1.4)){
@@ -458,6 +480,6 @@ const fatality = (() => {
     }
     ctx.restore();
   }
-  const cues=k=>['finishHim','fatalStart','fatalTitle','goreSplat','goreCrush','superCrush','powerHit',...({primitivo:['gorePeel'],tren:['goreBones'],linares:['superFire','altFernando'],gabriel:['goreSlice'],fernando:['gorePeel'],matias:['beastRoar','beastBurp','goreCrunch','goreSlice','goreBones'],dario:['propeller','goreSlice'],german:[]}[k]||[])];
-  return {LIST,WAIT,begin,start,update,settle:step,ownerPose,drawBack,drawFront,drawOverlay,cues,reset,setBlood,get blood(){return blood;}};
+  const cues=k=>['finishHush','finishHim','fatalStart','fatalTitle','goreSplat','goreCrush','superCrush','powerHit',...({primitivo:['gorePeel'],tren:['goreBones'],linares:['superFire','altFernando'],gabriel:['goreSlice'],fernando:['gorePeel'],matias:['beastRoar','beastBurp','goreCrunch','goreSlice','goreBones'],dario:['propeller','goreSlice'],german:[]}[k]||[])];
+  return {LIST,FREEZE,SLAM,OPEN,WAIT,begin,start,update,settle:step,ownerPose,drawBack,drawFront,drawOverlay,cues,reset,setBlood,get blood(){return blood;}};
 })();

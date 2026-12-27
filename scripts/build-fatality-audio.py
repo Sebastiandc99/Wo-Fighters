@@ -37,3 +37,6 @@ write('beastBurp',mix(1.1,(0,1,fade(burp,.03,.3)),(0,.45,fade(noise(.95,200,1500
 t=seconds(3.4);rev=np.interp(t,[0,1.1,2.7,3.4],[38,64,58,82]);blade=np.sin(2*np.pi*np.cumsum(rev)/RATE)
 prop=(np.tanh(blade*4)*.6+noise(3.4,120,1500)*(.35+.65*np.clip(blade,0,1)))
 write('propeller',mix(3.5,(0,1,fade(prop*np.interp(t,[0,.9,2.8,3.4],[.25,1,1,.2]),.1,.5)),(1.15,.8,noise(1.55,500,5200)*(.4+.6*np.clip(blade[:int(1.55*RATE)],0,1)))),1.9)
+# Kept last: the noise generator is shared, so a new sound here leaves the others as they were.
+hush=np.sin(2*np.pi*np.cumsum(np.interp(seconds(1.0),[0,.5,1],[150,46,30]))/RATE)*np.exp(-seconds(1.0)*3)
+write('finishHush',mix(1.45,(0,1,hush),(0,.5,crack),(0,.45,noise(.7,90,700)*np.exp(-seconds(.7)*5)),*[(at,.9,boom(.30,74,38,14)) for at in (.72,.90,1.22)]),2.2)

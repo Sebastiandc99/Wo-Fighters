@@ -98,7 +98,7 @@ test("two quick taps dash",()=>{
 test("the deciding K.O. opens a finisher; each one ends the match cleanly",()=>{
   for(const kind of KINDS){
     const g=arena(kind,"angel",400,470);
-    g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(.4);
+    g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(3);
     assert.equal(g.run("finisher.phase"),"wait",kind);assert.equal(g.run("state"),"playing");
     g.run('performAction("punch")');assert.equal(g.run("finisher.phase"),"wait");
     g.run('performAction("special")');assert.equal(g.run("finisher.phase"),"act",kind);
@@ -108,7 +108,8 @@ test("the deciding K.O. opens a finisher; each one ends the match cleanly",()=>{
   }
 });
 test("ignoring the finisher prompt still ends in a fall",()=>{
-  const g=arena();g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(7.5);
+  const g=arena();g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(8.8);
+  assert.equal(g.run("finisher?.phase"),"wait");g.tick(1.7);
   assert.equal(g.run("state"),"finished");assert.equal(g.run("finisher"),null);assert.ok(g.run("!!cpu.knockdown"));
 });
 test("a jab K.O. in an early round knocks the loser down and starts the next round",()=>{
@@ -198,18 +199,30 @@ test("a power that holds the rival hurts less and the cable hurts more",()=>{
 test("down plus power at the finishing stage plays every fatality to a clean end, with and without blood",()=>{
   for(const kind of KINDS)for(const blood of [true,false]){
     const g=arena(kind,kind==="tren"?"angel":"tren",400,470);
-    g.run(`fatality.setBlood(${blood});match.playerWins=1;cpu.health=1;attack(player,"punch")`);g.tick(.4);
+    g.run(`fatality.setBlood(${blood});match.playerWins=1;cpu.health=1;attack(player,"punch")`);g.tick(3);
     g.run('held.down=true;performAction("special");held.down=false');
     assert.equal(g.run("finisher.fatal"),true,kind);assert.equal(g.run("finisher.phase"),"act");
-    for(let i=0;i<72&&g.run("state")==="playing";i++){g.tick(.1);assert.doesNotThrow(()=>g.run("draw()"),kind);}
+    for(let i=0;i<80&&g.run("state")==="playing";i++){g.tick(.1);assert.doesNotThrow(()=>g.run("draw()"),kind);}
     assert.equal(g.run("state"),"finished",kind);assert.equal(g.run("match.winner"),0);assert.equal(g.run("match.playerWins"),2);
     g.tick(.5);g.run("draw()");
     g.run('startGame("angel","tren")');assert.equal(g.run("finisher"),null);
   }
 });
+test("the finishing stage freezes, goes dark and only then takes orders",()=>{
+  const open=()=>{const g=arena("angel","tren",400,470);g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');for(let i=0;i<60&&!g.run("!!finisher");i++)g.tick(1/60);return g;};
+  const g=open(),x=g.run("cpu.x");
+  g.tick(.3);assert.equal(g.run("player.action"),"punch");assert.equal(g.run("cpu.x"),x);
+  g.run('performAction("special")');assert.equal(g.run("finisher.phase"),"wait");
+  g.tick(.6);assert.equal(g.run("player.action"),"idle");
+  g.run('held.down=true;performAction("special");held.down=false');assert.equal(g.run("!!finisher.queued"),false);
+  g.tick(.9);g.run('performAction("special")');assert.equal(g.run("finisher.phase"),"wait");
+  g.tick(1);g.run('performAction("special")');assert.equal(g.run("finisher.phase"),"act");assert.ok(!g.run("finisher.fatal"));
+  const early=open();early.tick(1.8);early.run('held.down=true;performAction("special");held.down=false');
+  assert.equal(early.run("finisher.phase"),"wait");early.tick(1);assert.equal(early.run("finisher.fatal"),true);
+});
 test("letting go of down just before the power still counts as the fatality; much earlier does not",()=>{
   for(const [wait,fatal] of [[.2,true],[1,undefined]]){
-    const g=arena("angel","tren",400,470);g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(.4);
+    const g=arena("angel","tren",400,470);g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(3);
     g.key("KeyS");g.tick(.1);g.key("KeyS","keyup");g.tick(wait);g.run('performAction("special")');assert.equal(g.run("finisher.fatal"),fatal);
   }
 });
