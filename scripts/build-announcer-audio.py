@@ -12,14 +12,11 @@ def hall(x,length,seconds_decay,low,high):
     n=int(length*RATE);t=np.arange(n)/RATE;tail=rng.standard_normal(n)*np.exp(-t*6.9/seconds_decay);tail[:int(.018*RATE)]=0
     f=np.fft.rfftfreq(n,1/RATE);tail=np.fft.irfft(np.fft.rfft(tail)/np.sqrt(1+(low/np.maximum(f,1))**4)/np.sqrt(1+(f/high)**4),n)
     size=len(x)+n;y=np.fft.irfft(np.fft.rfft(x,size)*np.fft.rfft(tail,size),size);return y/np.abs(y).max()
-def level(x,amount=.4):
-    """Even out the syllables so the whole word is shouted, not only its start."""
-    e=envelope(x,.09);return x/(e+.05)**amount
-dry=load(VOICE/'terminalo.mp3');dry=dry[int(.10*RATE):]
-word=lambda speed:tone(level(cut(dry,0,3,speed)),low=2,high=10,cut_low=70)
-main=np.tanh(word(.90)*1.3);under=np.tanh(word(.80)*1.3)
-voice=mix(3.0,(0,1,main),(.012,.2,under))
-write('terminalo',mix(3.0,(0,1,voice/np.abs(voice).max()),(0,.2,hall(voice,1.6,1.4,200,5200))),1.4,.5)
+# The word stays as it was spoken: no change of pitch, no doubling and no
+# distortion. Only a little clarity and the short echo of a real room.
+dry=load(VOICE/'terminalo.mp3');first=int(np.argmax(np.abs(dry)>.03));dry=tone(dry[max(0,first-int(.04*RATE)):],low=-1,high=5,cut_low=65)
+dry=dry/np.abs(dry).max()
+write('terminalo',mix(1.7,(0,1,dry),(0,.09,hall(dry,.9,.55,250,5000))),.5,.35,2)
 
 gong=load(VOICE/'gong.mp3');close=load(VOICE/'gong-cerca.mp3')
 first=int(np.argmax(np.abs(gong)>.2)-.004*RATE)

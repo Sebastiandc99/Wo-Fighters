@@ -483,7 +483,7 @@ const COMBAT_AUDIO = {
   // Finishing stage and fatalities (scripts/build-fatality-audio.py).
   ...Object.fromEntries(["finishHush","finishHim","fatalStart","fatalTitle","goreSplat","goreCrush","goreSlice","gorePeel","goreBones","goreCrunch","beastRoar","beastBurp","propeller"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:["finishHim","fatalTitle"].includes(name)?1.1:.85,start:0,loop:false}])),
   // Announcer and gong (scripts/build-announcer-audio.py).
-  terminalo: {src:"assets/wo-terminalo-v1.mp3",volume:1.35,start:0,loop:false},
+  terminalo: {src:"assets/wo-terminalo-v2.mp3",volume:1.6,start:0,loop:false},
   versusGong: {src:"assets/wo-versusGong-v1.mp3",volume:1,start:0,loop:false},
   crash: {src: "assets/jairo-crash-v1.mp3", volume: .8, start: 0, end: 1.8, loop: false},
   water: {src: "assets/paula-water-v2.mp3", volume: .85, start: 0, end: 2.5, loop: false},
@@ -502,6 +502,9 @@ const COMBAT_AUDIO = {
 if(edition)for(const [name,file,volume] of [["cable","cableBolt-v1",.62],["voltaic","voltaicBolt-v1",.72],["voltaicImpact","boltHit-v1",1.05],["arcShot","arcShot-v2",1.25],["arcWhip","arcWhip-v1",1.15],["arcBody","arcBody-v2",1],["arcStorm","arcStorm-v2",1],
   ["superThunder","superThunder-v2",1.25],["stormSuper","stormSuper-v2",1],["transformerSuper","transformerSuper-v2",1],["altTren","altTren-v2",1.05],["altLinares","altLinares-v2",1.05],["boltDash","boltDash-v1",1.05],["boltLand","boltLand-v1",.8]])
   COMBAT_AUDIO[name]={src:"assets/wo-"+file+".mp3",volume,start:0,loop:false};
+// The 100% powers land sooner in the 3D edition (scripts/build-super-timing.py).
+if(edition)for(const name of ["hookSuper","containerSuper","concreteSuper","stormSuper","transformerSuper","safetySuper","lizardRain","flightSuper","fireSuper"])
+  COMBAT_AUDIO[name]={...COMBAT_AUDIO[name],src:"assets/wo-"+name+"-fast-v1.mp3"};
 // Each attack/projectile owns its own voice; removing one never stops another.
 const combatSounds = new Set();
 const EXTRA_AUDIO = {
@@ -2798,6 +2801,7 @@ function fighterMotion(f) {
   if(workCinematic?.owner===f && f.kind==="fernando"){
     const t=workCinematic.elapsed;
     motion.dy=t<1.05?-Math.abs(Math.sin(t*32))*3:0;
+    if(edition)superShow.fernandoMotion(workCinematic,motion);
     return motion;
   }
   if (f.slide) {
@@ -4801,10 +4805,12 @@ function startWorkCinematic(owner) {
   clearCornerCameo();
   const target=owner===player?cpu:player;
   const duration=owner.kind==="dario"?3.65:owner.kind==="matias"?4.15:owner.kind==="german"?3.25:owner.kind==="fernando"?4.9:owner.kind==="gabriel"?2.85:owner.kind==="linares"?3.1:owner.kind==="tren"?2.8:owner.kind==="peluche"?2.65:1.85;
+  // The 3D edition plays the wind-up faster (its sounds are cut to match) and
+  // accepts a guard only at the very start, while the portrait crosses the screen.
   const impactAt=owner.kind==="dario"?2.40:owner.kind==="matias"?3.30:owner.kind==="german"?2.10:owner.kind==="fernando"?3.35:owner.kind==="gabriel"?2.05:owner.kind==="linares"?2.05:owner.kind==="tren"?1.95:owner.kind==="peluche"?1.90:1.12;
   workCinematic={owner,target,elapsed:0,duration,impactAt,impact:false,originX:owner.x,impactX:target.x,direction:owner.facing,
     guardEligible:target.grounded && !target.safetyHold && !target.concreteHold && ["idle","block"].includes(target.action),initialGuard:target.guarding,
-    prelude:edition?superShow.PRELUDE:0,
+    prelude:edition?superShow.PRELUDE:0,clock:0,tempo:edition?superShow.TEMPO[owner.kind]:1,
     sound:edition||owner.kind==="gabriel"?null:startCombatSound(owner.specialStyle)};
   if(edition)startCombatSound("superCharge");
   pauseMusic();
@@ -4826,11 +4832,12 @@ function startWorkCinematic(owner) {
 function updateWorkGuard(c) {
   if(!c.guardEligible || c.defenseBroken || c.impact)return;
   const t=c.target,human=t===player || gameMode==="versus" || online?.active;
-  if(!human && aiEnabled && !c.aiGuardDecided && c.elapsed>=difficulty().reaction) {
-    c.aiGuardDecided=true;c.aiGuard=Math.random()<difficulty().guard;
+  if(!human && aiEnabled && !c.aiGuardDecided && (edition?c.clock>=Math.min(superShow.GUARD_WINDOW-.05,.12+difficulty().reaction):c.elapsed>=difficulty().reaction)) {
+    c.aiGuardDecided=true;c.aiGuard=Math.random()<difficulty().guard*(edition?.6:1);
   }
-  const input=t===player?held:held2;
-  t.guarding=human?input.guard:!!(c.initialGuard || c.aiGuard);
+  const input=t===player?held:held2,late=edition&&c.clock>superShow.GUARD_WINDOW;
+  // Once the moment has passed a guard can only be kept, never raised.
+  t.guarding=(human?input.guard:!!(c.initialGuard || c.aiGuard))&&(!late||t.guarding);
   t.crouching=t.guarding && (human?input.down:false);
   t.action=t.guarding?"block":"idle";t.actionTime=t.actionDuration=c.duration-c.elapsed;
 }
@@ -4847,13 +4854,13 @@ function updateWorkCinematic(dt) {
   const c=workCinematic;
   // The portrait cut-in holds the fight; the power's own clock starts after it.
   if(c.prelude>0){
-    c.prelude-=dt;advanceCombatSounds(dt);updateWorkGuard(c);updateParticles(dt);updateEffects(dt);
+    c.clock+=dt;c.prelude-=dt;advanceCombatSounds(dt);updateWorkGuard(c);updateParticles(dt);updateEffects(dt);
     if(c.prelude>0)return;
     if(c.owner.kind!=="gabriel")c.sound=startCombatSound(c.owner.specialStyle);
     if(["tren","linares"].includes(c.owner.kind))startCombatSound("arcStorm");
     return;
   }
-  c.elapsed+=dt;advanceCombatSounds(dt);
+  c.clock+=dt;c.elapsed+=c.impact?dt:dt*c.tempo;advanceCombatSounds(dt);
   updateWorkGuard(c);
   if(c.owner.kind==="matias")updateLizardRain(c,dt);
   updateParticles(dt);updateEffects(dt);screenShake=Math.max(0,screenShake-dt*24);
@@ -4941,17 +4948,18 @@ function drawWorkCinematic() {
     drawWorkProp("hook",x,bottom,72,Math.sin(t*9)*.025,1,fade);
   } else {
     const travel=Math.max(0,Math.min(1,(t-.30)/.82));
-    const start=c.originX-cameraX+c.direction*80;
-    const boxX=lerp(start,x,travel);
-    const baseline=FLOOR-6-104*Math.sin(Math.PI*travel)-(t<.30?28*smoothstep(t/.30):0);
+    const start=c.originX-cameraX+c.direction*80,overhead=edition&&superShow.containerFrame(c,travel);
+    const boxX=overhead?overhead.x:lerp(start,x,travel);
+    const baseline=overhead?overhead.y:FLOOR-6-104*Math.sin(Math.PI*travel)-(t<.30?28*smoothstep(t/.30):0);
     const bounce=t>1.12?-Math.abs(Math.sin((t-1.12)*13))*12*Math.max(0,1-(t-1.12)/.4):0;
     ctx.fillStyle="rgba(0,0,0,.4)";ctx.beginPath();ctx.ellipse(boxX,FLOOR+3,137,13,0,0,Math.PI*2);ctx.fill();
     if(travel>0 && travel<1) {
       ctx.strokeStyle="rgba(181,221,255,.42)";ctx.lineWidth=3;
       for(let i=0;i<5;i++){const sy=baseline-35-i*24;ctx.beginPath();ctx.moveTo(boxX-c.direction*150,sy);ctx.lineTo(boxX-c.direction*(195+i*10),sy+8);ctx.stroke();}
     }
-    if(travel>0 && travel<1)for(let i=3;i>0;i--)drawWorkProp("container",boxX-c.direction*i*23,baseline+i*7,310,c.direction*(-.10+travel*.16),c.direction,.055*(4-i));
-    drawWorkProp("container",boxX,baseline+bounce,310,c.direction*(-.10+travel*.16),c.direction,fade);
+    if(travel>0 && travel<1)for(let i=3;i>0;i--)drawWorkProp("container",boxX-c.direction*i*23,baseline+i*7,310,overhead?overhead.angle:c.direction*(-.10+travel*.16),c.direction,.055*(4-i));
+    drawWorkProp("container",boxX,baseline+bounce,310,overhead?overhead.angle:c.direction*(-.10+travel*.16),c.direction,fade);
+    if(edition&&t<.34){ctx.save();ctx.translate(-cameraX,0);edition.grip(owner);ctx.restore();}
     drawWorkDust(boxX,FLOOR,t,c.direction,t>=1.12?1.8:.45);
   }
   if(t>=1.12 && t<1.55) {
@@ -5528,7 +5536,8 @@ function drawSafetyCinematic(c) {
     drawSafetyHelix(frame,wrap,false,radius);ctx.restore();
   }
   // The STOP order triggers a shower of cones and hardhats inside the exclusion zone.
-  if(t<2.45){
+  if(edition)superShow.drawPaddle(c);
+  else if(t<2.45){
     const signX=c.owner.x-cameraX+c.direction*92,signY=c.owner.y-139;
     ctx.save();ctx.translate(signX,signY);ctx.fillStyle='#d52b40';ctx.strokeStyle='#fff5df';ctx.lineWidth=3;ctx.beginPath();
     for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;const px=Math.cos(a)*29,py=Math.sin(a)*29;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();ctx.fill();ctx.stroke();
@@ -5759,7 +5768,7 @@ function updateFernandoFireSuper(c,dt) {
   else o.x=c.approachX; // The dropped can stays planted through lighting and ignition.
   o.vx=o.vy=0;o.facing=c.direction;
   if(edition)superShow.moveFernando(c);
-  if((t>.20 && t<1.05 || edition && t>2.26 && t<2.72) && t>=c.dustAt){dustBurst(o.x-c.direction*25,FLOOR,3);c.dustAt=t+.13;}
+  if((t>.20 && t<1.05 || edition && t>1.96 && t<2.28) && t>=c.dustAt){dustBurst(o.x-c.direction*25,FLOOR,3);c.dustAt=t+.13;}
   if(c.impact)c.target.flash=Math.max(0,c.target.flash-dt);
   updateCamera(dt);
 }
@@ -5784,6 +5793,7 @@ function drawFernandoBurn(f,frame) {
   ctx.restore();
 }
 function drawFireCinematic(c) {
+  if(edition){superShow.drawFire(c);return;}
   const t=c.elapsed,dir=c.direction,impact=c.impactX-cameraX;
   ctx.save();ctx.fillStyle='rgba(20,6,4,.32)';ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);
   drawSuperAtmosphere(c);
@@ -5799,7 +5809,6 @@ function drawFireCinematic(c) {
     ctx.globalAlpha=fade;
     if(t<2.20){
       const nozzle=c.approachX-cameraX+dir*91,ny=FLOOR-118;
-      edition?.prop('fuel',nozzle-dir*21,ny-10,52,dir*1.1,dir,1,.5);
       const endY=FLOOR-Math.min(130,stats[c.target.kind].height*FIGHTER_SCALE*.65);
       ctx.lineCap='round';
       for(const [width,color] of [[10,'rgba(225,186,87,.35)'],[5,'#e6ce86'],[2,'#fff1bb']]){
@@ -5815,11 +5824,7 @@ function drawFireCinematic(c) {
     ctx.globalAlpha=fade*.62;ctx.fillStyle='#bdad6b';ctx.beginPath();ctx.ellipse(impact,FLOOR+3,30+pour*24,6,0,0,Math.PI*2);ctx.fill();
   }
   ctx.globalAlpha=1;
-  if(edition && t>=2.20 && t<3.35){
-    const drop=smoothstep((t-2.20)/.38);
-    edition.prop("fuel",c.approachX-cameraX+dir*(70-43*drop),lerp(FLOOR-128,FLOOR-25,drop),52,dir*lerp(1.1,0,drop),dir,Math.min(1,(3.35-t)*5),.5);
-  }
-  if(!edition && t>=2.85 && t<3.35){
+  if(t>=2.85 && t<3.35){
     const q=(t-2.85)/.50,x=lerp(c.throwX-cameraX,impact,q),y=lerp(FLOOR-140,FLOOR-106,q)-Math.sin(q*Math.PI)*25;
     for(let i=5;i>=1;i--){ctx.globalAlpha=(1-i/6)*.5;ctx.fillStyle='#e7d7bf';ctx.fillRect(x-dir*i*9,y-i*2,6+i,4+i);}
     ctx.globalAlpha=1;drawLitCigarette(x,y,dir,q*3,1.1);ctx.fillStyle='#ffeeb0';ctx.fillRect(x+dir*11,y-7,3,3);
@@ -5836,7 +5841,6 @@ function drawFireCinematic(c) {
       ctx.strokeText('¡AAAAAH!',impact,labelY);ctx.fillText('¡AAAAAH!',impact,labelY);
     }
   }
-  if(edition){superShow.drawFlick(c);superShow.drawInferno(c);ctx.restore();return;}
   ctx.fillStyle='rgba(20,8,4,.80)';ctx.fillRect(250,48,460,65);
   ctx.textAlign='center';ctx.font='italic bold 32px Arial';ctx.fillStyle='#ffbd6b';ctx.fillText('INCENDIO DE OBRA',480,79);
   ctx.font='bold 14px Arial';ctx.fillStyle='#ffe5c0';

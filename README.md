@@ -39,6 +39,8 @@ de `edition`, y en `arena/rincon.js`; las pruebas están en `tests/arcade.test.c
 - Cualquier golpe conectado se puede cancelar con un poder. Tras un gancho entra un solo golpe extra.
 - La CPU del torneo reacciona en 170 ms o más y cubre 74% como máximo.
 - Los súper poderes abren con el retrato del personaje, mueven la cámara y cierran con una explosión (`arena/supers.js`).
+- Un súper solo se puede cubrir en los primeros 0,45 s, mientras pasa el retrato, y hay que mantener la guardia hasta el golpe. Después ya no se alcanza. La preparación de cada súper es entre 1,3 y 1,6 veces más rápida que en la edición clásica (`TEMPO` en `arena/supers.js`); sus sonidos se recortan igual con `scripts/build-super-timing.py`.
+- Lo que un personaje lleva en la mano sale de `edition.hand` y se tapa con sus propios dedos con `edition.grip` (`arena/rincon.js`).
 - El hormigón de Peluche hace resbalar al rival hasta él y lo deja abierto a un gancho.
 - Los sonidos nuevos salen de `scripts/build-alt-audio.py` y `scripts/build-super-audio.py`. Los eléctricos (poderes, súper y desplazamiento de Tren, y los de Linares) se arman con grabaciones reales de rayos en `scripts/build-lightning-audio.py`; la voz y el gong de la pantalla de VS, en `scripts/build-announcer-audio.py`. Origen y licencias: `scripts/rayos/CREDITOS.md` y `scripts/voz/CREDITOS.md`.
 - Balance de la edición 3D: la cadena de Germán hace 8 de daño base e inmoviliza 2 s; el cable de Linares hace 28.

@@ -291,3 +291,21 @@ test("the versus card opens with the gong and the order to finish is spoken",()=
   g.run('vsTime=0;state="playing";player.x=400;cpu.x=470;match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(1.2);
   assert.ok(!g.run("heard").includes("terminalo"));g.tick(1);assert.equal(g.run('heard.filter(n=>n==="terminalo").length'),1);
 });
+test("a special must be covered while the portrait crosses the screen; later is too late",()=>{
+  for(const kind of KINDS){
+    const lost=(raise,drop=99)=>{
+      const g=arena(kind,kind==="angel"?"german":"angel",340,620);g.run('held.down=true;performAction("special");held.down=false');
+      for(let i=0;i<60&&!g.run("!!workCinematic");i++)g.tick(1/120);
+      let t=0;while(g.run("!!workCinematic")&&t<6){g.run(`held2.guard=${t>=raise&&t<drop}`);g.tick(1/60);t+=1/60;if(Math.round(t*60)%6===0)g.run("draw()");}
+      return 100-g.run("cpu.health");
+    };
+    const covered=lost(.2),late=lost(.7),dropped=lost(.2,.8);
+    assert.ok(covered>0&&covered<late*.5,`${kind} ${covered} ${late}`);assert.ok(Math.abs(dropped-late)<.01,`${kind} keeps holding`);
+  }
+});
+test("the quicker specials play sounds cut to the same length",()=>{
+  const fs=require("node:fs"),path=require("node:path"),g=arena();
+  for(const cue of ["hookSuper","containerSuper","concreteSuper","stormSuper","transformerSuper","safetySuper","lizardRain","flightSuper","fireSuper"]){
+    const src=g.run(`COMBAT_AUDIO.${cue}.src`);assert.match(src,/fast/);assert.ok(fs.existsSync(path.join(__dirname,"..",src)),cue);
+  }
+});

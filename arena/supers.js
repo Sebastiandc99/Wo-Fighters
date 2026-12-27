@@ -2,7 +2,11 @@
 // Staging of the 100% powers in the 3D arena: portrait cut-in, camera, layered
 // explosions and the longer choreographies. Damage and timing live in game.js.
 const superShow = (() => {
-  const PRELUDE=.66, BLAST_LIFE=1.55;
+  const PRELUDE=.5, BLAST_LIFE=1.55;
+  // Seconds in which a rival can still cover, and how much faster than its
+  // choreography each wind-up runs. scripts/build-super-timing.py cuts the sounds.
+  const GUARD_WINDOW=.45;
+  const TEMPO={angel:1.3,primitivo:1.3,peluche:1.6,tren:1.55,linares:1.6,gabriel:1.5,german:1.6,matias:1.5,dario:1.6,fernando:1.35};
   // Hot to cold, then smoke.
   const THEMES={
     fire:['#fffbe0','#ffd95e','#ff861c','#c22f0b','#2a2220'],
@@ -172,6 +176,8 @@ const superShow = (() => {
     if(c.prelude>0)return {zoom:1.16,center:c.owner.x-cameraX};
     const t=c.elapsed,age=t-c.impactAt,mid=(c.owner.x+c.target.x)/2-cameraX,gap=Math.abs(c.owner.x-c.target.x);
     const wide=['dario','linares'].includes(c.owner.kind)?1.04:Math.max(1.04,Math.min(1.28,VIEW_WIDTH/(gap+440)));
+    // Heraldo lights his cigarette in close-up.
+    if(c.owner.kind==='fernando'&&t>2.26&&t<2.92)return {zoom:1.62,center:c.owner.x-cameraX+c.direction*18};
     if(age>=0)return {zoom:lerp(wide+.20,wide,smoothstep((age-.10)/.5)),center:lerp(c.impactX-cameraX,mid,smoothstep((age-.15)/.6))};
     return {zoom:lerp(1.34,wide,smoothstep((t-.18)/.35)),center:lerp(c.owner.x-cameraX,mid,smoothstep((t-.15)/.35))};
   }
@@ -281,20 +287,163 @@ const superShow = (() => {
     ctx.restore();
   }
 
-  // Heraldo: pour, walk away, flick and never look back -----------------------------
-  function moveFernando(c){
-    const t=c.elapsed,o=c.owner,d=c.direction,away=Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,c.approachX-d*165));
-    if(t>2.20)o.x=lerp(c.approachX,away,smoothstep((t-2.24)/.52));
-    o.facing=t>3.08?-d:d;
+  // Primitivo catches the container over his head and hurls it from there.
+  function containerFrame(c,travel){
+    const t=c.elapsed,d=c.direction,tall=bodyTop(c.owner)*1.05,at=edition.hand(c.owner);
+    const top=t<.34&&at?at.y+5:FLOOR-tall,x0=(t<.34&&at?at.x:c.originX+d*36)-cameraX-d*16;
+    const drop=clamp(t/.13),y0=top-(1-drop*drop)*330+7*Math.sin(clamp((t-.13)/.16)*Math.PI);
+    return {x:lerp(x0,c.impactX-cameraX,travel),y:lerp(y0,FLOOR-6,travel**2.1)-Math.sin(travel*Math.PI)*38,angle:d*(-.05*(1-travel)*Math.sin(t*24)+(travel?-.16*Math.sin(travel*Math.PI)+.10*travel:0))};
   }
-  const fernandoPose=t=>t<.24?15:t<1.05?6+Math.floor(t*11)%2:t<2.20?4:t<2.76?6+Math.floor(t*9)%2:t<2.86?9:t<3.08?1:15;
+  // Germán's STOP paddle, painted once: a galvanised pole with the sign bolted on.
+  let paddleArt=null;
+  function paddle(x,y,angle,scale=1){
+    if(!paddleArt){
+      paddleArt=document.createElement('canvas');paddleArt.width=180;paddleArt.height=420;const g=paddleArt.getContext('2d');
+      const steel=g.createLinearGradient(82,0,98,0);steel.addColorStop(0,'#5d6872');steel.addColorStop(.35,'#eef3f7');steel.addColorStop(1,'#59626b');g.fillStyle=steel;g.fillRect(82,120,16,292);
+      g.fillStyle='#1b1d22';g.fillRect(80,300,20,96);g.fillStyle='rgba(255,255,255,.16)';for(let i=0;i<9;i++)g.fillRect(80,306+i*10,20,3);
+      const eight=(r,fill)=>{g.beginPath();for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;g.lineTo(90+Math.cos(a)*r,90+Math.sin(a)*r);}g.closePath();g.fillStyle=fill;g.fill();};
+      const red=g.createLinearGradient(30,20,140,165);red.addColorStop(0,'#ff4a4a');red.addColorStop(.5,'#d3141f');red.addColorStop(1,'#8d0a14');
+      eight(88,'#30343b');eight(85,'#f7f7f2');eight(76,red);
+      g.save();g.beginPath();g.rect(0,0,180,180);g.clip();g.globalAlpha=.16;g.fillStyle='#fff';g.beginPath();g.moveTo(10,60);g.lineTo(100,0);g.lineTo(150,0);g.lineTo(10,110);g.fill();g.restore();
+      g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='900 54px Arial, sans-serif';g.fillText('STOP',90,94);
+      for(const v of [34,146]){g.fillStyle='#4a5058';g.beginPath();g.arc(90,v,6,0,7);g.fill();g.fillStyle='#dfe5ea';g.beginPath();g.arc(88.5,v-1.5,3,0,7);g.fill();}
+    }
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale*.36,scale*.36);ctx.imageSmoothingEnabled=true;ctx.drawImage(paddleArt,-90,-345);ctx.restore();
+  }
+  // Raised over the head while the area is being closed, then brought down on the rival.
+  function drawPaddle(c){
+    const t=c.elapsed,d=c.direction,at=edition.hand(c.owner);if(!at||t<.05||c.duration-t<.1)return;
+    const fall=clamp((t-c.impactAt+.24)/.14),up=easeOut((t-.08)/.16);
+    ctx.save();ctx.translate(-cameraX,0);
+    paddle(at.x,at.y,d*(lerp(-1.3,.05+.09*Math.sin(t*9),up)+fall*fall*1.15),1);edition.grip(c.owner,at);ctx.restore();
+  }
+
+  // Heraldo: runs in with the can, empties it over the rival, throws it down,
+  // steps back, lights up, flicks the cigarette and never looks back --------------
+  const CAN=60; // width; the grip of its handle and the tip of its spout, as fractions
+  const canPart=(u,v,x,y,angle,d)=>{const k=edition.still('fuel')?.tile,h=CAN*(k?k[3]/k[2]:1),px=d*(u-.31)*CAN,py=(v-.05)*h,s=Math.sin(angle),c=Math.cos(angle);return [x+px*c-py*s,y+px*s+py*c];};
+  function moveFernando(c){
+    const t=c.elapsed,o=c.owner,d=c.direction,away=Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,c.approachX-d*150));
+    if(t>1.96)o.x=lerp(c.approachX,away,smoothstep((t-1.96)/.36));
+    o.facing=t>3.12?-d:d;
+  }
+  const fernandoPose=t=>t<.20?16:t<1.02?6+Math.floor(t*11)%2:t<1.86?12:t<1.98?4:t<2.32?6+Math.floor(t*11)%2:t<2.64?19:t<2.90?17:t<3.12?1:15;
+  function fernandoMotion(c,m){
+    const t=c.elapsed,d=c.direction;
+    if(t<1.02){m.rotation=d*.07*clamp((t-.2)*6);return;}
+    m.dy=0;
+    if(t<1.86){const pour=clamp((t-1.02)/.16);m.rotation=d*(-.10+.16*easeOut(pour)+.025*Math.sin(t*30));m.dx=d*8*easeOut(pour);return;}
+    if(t<1.98){m.rotation=d*.10;m.dx=d*10;return;}
+    if(t<2.32){m.rotation=-d*.05;m.dy=-Math.abs(Math.sin(t*32))*2.5;return;}
+    if(t<2.90){m.dy=Math.sin(t*9)*.8;return;}
+    if(t<3.12){const q=clamp((t-2.90)/.10);m.rotation=d*.09*easeOut(q);m.dx=d*9*easeOut(q);}
+  }
+  // Leans back under the splash; whoever covered in time stays covered.
+  const fernandoVictimPose=t=>t>1.26&&t<2.05?3:t>=2.05&&t<2.5?9:0;
+  function canState(c){
+    const t=c.elapsed,d=c.direction,o=c.owner,floor=FLOOR-19;
+    if(t<1.86){
+      const at=edition.hand(o);if(!at)return null;
+      const tilt=easeOut((t-1.04)/.20),swing=t<.2?.05*Math.sin(t*14):t<1.02?.16*Math.sin(t*34)-.10:0;
+      return {x:at.x-cameraX,y:at.y,angle:d*(swing*(1-tilt)+tilt*(.80+.13*Math.sin(t*31))),at,held:true};
+    }
+    // Thrown down: it spins, bounces twice and stays by the rival's feet.
+    const s=t-1.86,from=[c.approachX-cameraX+d*52,FLOOR-186],x=lerp(from[0],c.approachX-cameraX+d*78,Math.min(1,s/.62));
+    const g=2600,fall=Math.sqrt(2*(floor-from[1])/g),b1=s-fall,y=b1<0?from[1]+g*s*s/2:floor-Math.max(0,290*b1-g*b1*b1/2)-(b1>.225?Math.max(0,120*(b1-.225)-g*(b1-.225)**2/2):0);
+    const turn=d*(.8+Math.min(1,s/.56)*(Math.PI*1.5-.8));
+    if(!c.impact)return {x,y,angle:turn,ghost:b1<0?1:0,centre:true};
+    const age=c.elapsed-c.impactAt;if(age>1.1)return null;
+    return {x:x-d*age*150,y:floor-920*age+950*age*age,angle:turn-d*age*15,centre:true,burnt:true};
+  }
+  function drawCan(c){
+    const s=canState(c),k=edition.still('fuel');if(!s||!k)return;
+    const h=CAN*k.tile[3]/k.tile[2],paint=(x,y,angle,alpha)=>{
+      ctx.save();ctx.globalAlpha*=alpha;ctx.translate(x,y);ctx.rotate(angle);ctx.scale(c.direction,1);
+      ctx.drawImage(k.image,...k.tile,s.centre?-CAN/2:-CAN*.31,s.centre?-h/2:-h*.05,CAN,h);ctx.restore();};
+    ctx.save();ctx.imageSmoothingEnabled=true;
+    if(s.ghost)for(let i=3;i>0;i--)paint(s.x-c.direction*i*2,s.y-i*15,s.angle-c.direction*i*.28,.16);
+    if(!s.held&&!s.burnt){ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(s.x,FLOOR+3,30,5,0,0,Math.PI*2);ctx.fill();}
+    if(s.burnt)edition.flame(s.x,s.y+14,70,46,c.elapsed,3);
+    paint(s.x,s.y,s.angle,1);ctx.restore();
+  }
+  // Fuel in the air is one tapering ribbon that breaks into drops where it lands.
+  function drawPour(c){
+    const t=c.elapsed,d=c.direction,x=c.impactX-cameraX,head=FLOOR-bodyTop(c.target)*(c.target.guarding?.80:.70),start=1.20,end=1.86;
+    const wet=clamp((t-start-.12)/.5),gone=c.impact?clamp(1-(t-c.impactAt)*2.5):1;
+    if(wet>0&&gone>0){
+      const w=22+76*easeOut(wet),shine=ctx.createLinearGradient(0,FLOOR-4,0,FLOOR+14);shine.addColorStop(0,'rgba(255,226,150,.62)');shine.addColorStop(.5,'rgba(160,104,30,.62)');shine.addColorStop(1,'rgba(70,40,14,.55)');
+      ctx.save();ctx.globalAlpha=gone;ctx.fillStyle=shine;ctx.beginPath();
+      for(let i=0;i<=26;i++){const a=i/26*Math.PI*2,r=1+.13*Math.sin(a*3+1)+.08*Math.sin(a*5+2);ctx.lineTo(x-d*14+Math.cos(a)*w*r,FLOOR+5+Math.sin(a)*w*.115*r);}
+      ctx.fill();ctx.strokeStyle='rgba(255,246,214,.55)';ctx.lineWidth=1.4;ctx.beginPath();ctx.ellipse(x-d*24,FLOOR+3,w*.55,w*.045,0,Math.PI*1.05,Math.PI*1.8);ctx.stroke();ctx.restore();
+    }
+    const can=t<end?canState(c):null;
+    if(can&&t>start){
+      const [nx,ny]=canPart(.985,.11,can.x,can.y,can.angle,d),grow=clamp((t-start)/.12),last=clamp((t-end+.10)/.10),hx=x-d*12;
+      const at=q=>[lerp(nx,hx,q),ny+(head-ny)*(q*.35+q*q*.65)-Math.sin(q*Math.PI)*(7+3*Math.sin(t*31))];
+      const left=[],right=[];
+      for(let i=0;i<=20;i++){const q=lerp(last,grow,i/20),[px,py]=at(q),r=(4.6-1.6*q)*(1+.30*Math.sin(q*13-t*46))*(q>.96?.6:1);left.push([px-r,py]);right.unshift([px+r,py+r*.4]);}
+      ctx.save();const tint=ctx.createLinearGradient(nx,ny,hx,head);tint.addColorStop(0,'rgba(214,150,44,.90)');tint.addColorStop(1,'rgba(255,214,110,.86)');
+      ctx.fillStyle=tint;ctx.beginPath();[...left,...right].forEach(([px,py])=>ctx.lineTo(px,py));ctx.fill();
+      ctx.strokeStyle='rgba(255,250,224,.85)';ctx.lineWidth=1.3;ctx.beginPath();left.forEach(([px,py])=>ctx.lineTo(px+2,py));ctx.stroke();ctx.restore();
+    }
+    // Splash on the crown, then drops running off the shoulders.
+    ctx.save();ctx.fillStyle='#ffd778';
+    if(t>start+.10&&t<end+.12)for(let i=0;i<26;i++){
+      const u=(t*3.6+rand(i))%1,a=-Math.PI*rand(i,Math.floor(t*3.6+rand(i))+2),v=60+90*rand(i,4),px=x-d*4+Math.cos(a)*v*u,py=head+Math.sin(a)*v*u*.8+150*u*u,s=1.2+2.4*rand(i,5)*(1-u);
+      ctx.globalAlpha=(1-u)*.95;ctx.beginPath();ctx.ellipse(px,py,s,s*1.35,0,0,Math.PI*2);ctx.fill();
+    }
+    if(t>start+.2&&!c.impact)for(let i=0;i<13;i++){
+      const u=(t*1.25+rand(i,6))%1,side=(rand(i,7)-.5)*2,top=head+20+rand(i,8)*54;
+      ctx.globalAlpha=.85*Math.sin(Math.PI*u)*clamp((t-start)*3);ctx.beginPath();ctx.ellipse(x+side*28,lerp(top,FLOOR,u*u),1,2.2+u*2.2,0,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
+  const bodyTop=f=>edition.bodyHeight(f.kind)||stats[f.kind].height*FIGHTER_SCALE;
+  // The cigarette is in the mouth, the lighter in the fist, the fingers over both.
+  function drawSmoke(c){
+    const t=c.elapsed,d=c.direction,at=edition.hand(c.owner);if(!at||t<2.32||t>=2.90)return;
+    const x=at.x,y=at.y;
+    ctx.save();
+    const mouth=t<2.64?[x-d*20,y-10]:[x-d*9,y+2];
+    drawLitCigarette(mouth[0]+d*9,mouth[1],d,d*.05,.62);
+    if(t<2.64){
+      // Lighter: flame first, held under the tip, then a quick glow on his face.
+      const lit=clamp((t-2.38)/.05)*clamp((2.63-t)/.05);
+      ctx.fillStyle='#c9ced6';ctx.fillRect(x-3.4,y-13,6.8,11);ctx.fillStyle='#7d8590';ctx.fillRect(x-3.4,y-14.5,6.8,3);
+      if(lit>0){ctx.globalAlpha=lit;edition.flame(x,y-13,17,8,t,4);ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.34*lit;edition.glow(x-d*10,y-12,46,46,'#ff9a2e');}
+      else if(t<2.38){ctx.globalCompositeOperation='lighter';edition.glow(x,y-14,9,9,'#fff0b0');}
+    }else{
+      ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.8;edition.glow(mouth[0]+d*15,mouth[1],9,9,'#ff5a12');ctx.globalCompositeOperation='source-over';
+      for(let i=0;i<9;i++){const u=(t-2.66-i*.018)/.5;if(u<=0||u>1)continue;ctx.globalAlpha=.34*(1-u);cloud('#d9d9de',mouth[0]+d*(22+90*easeOut(u)),mouth[1]+4-26*u+Math.sin(i*2.4)*7,6+22*u,i);}
+    }
+    ctx.restore();edition.grip(c.owner,at,8);
+  }
+  function drawFire(c){
+    const t=c.elapsed,d=c.direction;
+    ctx.save();ctx.fillStyle='rgba(20,6,4,.32)';ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);drawSuperAtmosphere(c);
+    const world=paint=>{ctx.save();ctx.translate(-cameraX,0);paint();ctx.restore();},raised=t>=1.02&&t<1.86;
+    if(t>.20&&t<1.02)world(()=>{const frame=renderedFighter(c.owner);for(let i=3;i>=1;i--)drawSpriteFrame({...frame,x:frame.x-d*i*20},.06*(4-i),true);});
+    world(()=>drawFighter(c.target));
+    // Overhead the can passes behind his head, so the face is never hidden.
+    if(raised||t>=1.86)drawCan(c);
+    world(()=>drawFighter(c.owner));
+    if(!raised&&t<1.86)drawCan(c);
+    if(t<1.86)world(()=>edition.grip(c.owner));
+    drawPour(c);world(()=>drawSmoke(c));
+    if(c.impact){
+      const age=t-c.impactAt;
+      if(age<.12){ctx.fillStyle='rgba(255,209,112,'+(.42*(1-age/.12))+')';ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);}
+      drawSuperImpact(c);
+    }
+    drawFlick(c);drawInferno(c);ctx.restore();
+  }
   function drawFlick(c){
-    const t=c.elapsed,d=c.direction,q=(t-2.86)/(c.impactAt-2.86);if(q<0||q>1)return;
-    const from=c.owner.x-cameraX+d*62,to=c.impactX-cameraX,at=k=>[lerp(from,to,k),lerp(FLOOR-138,FLOOR-8,k*k)-Math.sin(k*Math.PI)*92];
+    const t=c.elapsed,d=c.direction,q=(t-2.96)/(c.impactAt-2.96);if(q<0||q>1)return;
+    const from=c.owner.x-cameraX+d*104,to=c.impactX-cameraX-d*10,at=k=>[lerp(from,to,k),lerp(FLOOR-153,FLOOR-6,k*k)-Math.sin(k*Math.PI)*58];
     ctx.save();ctx.globalCompositeOperation='lighter';
-    for(let i=9;i>0;i--){const k=q-i*.03;if(k<0)continue;const [px,py]=at(k);ctx.globalAlpha=(1-i/10)*.7;edition.glow(px,py,11-i*.6,11-i*.6,'#ff6a12');}
-    const [x,y]=at(q);ctx.globalAlpha=1;edition.glow(x,y,24,24,'#ffae3a');ctx.restore();
-    drawLitCigarette(x,y,d,q*17,1.7);
+    for(let i=9;i>0;i--){const k=q-i*.03;if(k<0)continue;const [px,py]=at(k);ctx.globalAlpha=(1-i/10)*.7;edition.glow(px,py,8-i*.5,8-i*.5,'#ff6a12');}
+    const [x,y]=at(q);ctx.globalAlpha=1;edition.glow(x,y,16,16,'#ffae3a');ctx.restore();
+    drawLitCigarette(x,y,d,q*17,.95);
     // Fuel catches a moment before everything goes up.
     if(q>.86)for(let i=0;i<5;i++)drawSiteFlame(to+(i-2)*22,FLOOR,40*(q-.86)/.14+14,26,t,i);
   }
@@ -320,5 +469,5 @@ const superShow = (() => {
   const flash=()=>{ // one decaying flash per main explosion, outside the camera
     for(const e of effects)if(e.type==='blast'&&e.radius>=.8){const t=e.maxLife-e.life;if(t>=0&&t<.13){ctx.save();ctx.globalAlpha=.62*(1-t/.13)*Math.min(1,e.radius);ctx.fillStyle=THEMES[e.color][1];ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);ctx.restore();}}
   };
-  return {PRELUDE,SHOWS,impact,blast,cues,camera,drawCutIn,drawFrame,drawBlasts,flash,drawGantt,drawFlight,drawWreck,moveFernando,fernandoPose,drawFlick,drawInferno,drawRain};
+  return {PRELUDE,SHOWS,impact,blast,cues,camera,drawCutIn,drawFrame,drawBlasts,flash,drawGantt,drawFlight,drawWreck,GUARD_WINDOW,TEMPO,containerFrame,paddle,drawPaddle,moveFernando,fernandoPose,fernandoMotion,fernandoVictimPose,drawFire,drawRain};
 })();

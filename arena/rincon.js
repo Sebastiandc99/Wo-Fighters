@@ -116,6 +116,9 @@ window.rinconArena = (() => {
       if(f.counterTime>0)return 9;
       if(f.kind==='tren'&&f.specialSpawned&&actionProgress(f)<.8)return 1;
     }
+    if(workCinematic?.target===f&&workCinematic.owner.kind==='fernando'&&!f.guarding&&!workCinematic.impact){
+      const pose=superShow.fernandoVictimPose(workCinematic.elapsed);if(pose)return pose;
+    }
     if(workCinematic?.owner===f) {
       const {elapsed:t,impactAt}=workCinematic;
       if(f.kind==='fernando')return superShow.fernandoPose(t);
@@ -123,7 +126,8 @@ window.rinconArena = (() => {
       if(f.kind==='dario'||f.kind==='gabriel')return t>impactAt+.24?15:f.kind==='gabriel'?(t<.5?9:t<1.62?4:t<impactAt-.12?12:1):t<.95?12:4;
       if(t>impactAt+.38)return 0;
       if(f.kind==='matias'||f.kind==='tren'||f.kind==='angel')return t<.4?12:t<.83?4:0;
-      if(f.kind==='german')return t<.3?15:4;
+      if(f.kind==='german')return t<.10?9:t<impactAt-.20?12:1;
+      if(f.kind==='primitivo')return t<.34?12:4;
       return t<.20?9:4;
     }
     if(frame.pose===20 || frame.pose===21 || state==='intro' && introElapsed<.62) return 15;
@@ -177,10 +181,10 @@ window.rinconArena = (() => {
     }
     const pose=trail?trail.pose:(state==='intro'||state==='paused' && pauseFrom==='intro')?0:ghost && frame.pose>=0 && frame.pose<=14 ? frame.pose:poseOf(f,frame);
     const tile=frames[kind][pose];
-    const height=guardHeight*heights[pose];
+    const height=guardHeight*(heights[pose]??1);
     const width=height*tile[2]/tile[3];
     // Match limb extension to the unchanged collision reach, including short-range fighters.
-    let offset=-width*anchors[pose];
+    let offset=-width*(anchors[pose]??.5);
     const reachUnits=ghost?trail?.reach:f.moveSpec?.reach;
     if(reachUnits && [1,2,5,13,14].includes(pose)) {
       const reach=reachUnits*FIGHTER_SCALE;
@@ -275,6 +279,25 @@ window.rinconArena = (() => {
     }
     ctx.restore();
     return true;
+  }
+  // Hands measured on the artwork: x from the back edge and y from the top of
+  // each pose. Whatever a fighter carries hangs from here, never from thin air.
+  const handSpots={
+    any:{0:[.79,.25],1:[.95,.20],4:[.84,.22],6:[.78,.20],7:[.79,.21],9:[.66,.17],12:[.77,.04]},
+    peluche:{4:[.80,.21],12:[.70,.03]},tren:{1:[.93,.20],4:[.79,.23],12:[.73,.04]},primitivo:{4:[.86,.22],12:[.75,.04]},
+    german:{4:[.88,.22]},dario:{4:[.88,.22],12:[.74,.04]},matias:{1:[.93,.21],4:[.77,.24],12:[.76,.04]},
+    fernando:{12:[.79,.04],16:[.77,.575],17:[.55,.12],19:[.68,.20]}
+  };
+  function hand(f){
+    const frame=renderedFighter(f),a=sample(frame,f,false),spot=a&&(handSpots[f.kind]?.[a.pose]||handSpots.any[a.pose]);
+    if(!spot)return null;
+    const m=frame.motion,angle=m.rotation+(a.tilt||0),x=frame.facing*m.scaleX*(a.offset+spot[0]*a.width),y=m.scaleY*(spot[1]-1)*a.height;
+    return {x:frame.x+m.dx+(a.dx||0)+x*Math.cos(angle)-y*Math.sin(angle),y:frame.y+m.dy+x*Math.sin(angle)+y*Math.cos(angle),pose:a.pose,tall:a.height,frame};
+  }
+  // Repaints the fingers over whatever was just drawn in that hand.
+  function grip(f,at=hand(f),radius=9){
+    if(!at)return;
+    ctx.save();ctx.beginPath();ctx.arc(at.x,at.y,radius,0,Math.PI*2);ctx.clip();draw(at.frame,1,false,f);ctx.restore();
   }
   // Visible pixels of the standing frame in each original 270 px cell.
   const guardPixels={peluche:206,angel:205,primitivo:208,dario:206,gabriel:208,linares:207,german:193,matias:218,tren:206,fernando:206};
@@ -609,6 +632,16 @@ window.rinconArena = (() => {
   }
   // Drawn height of the standing sprite, for moves that carry a whole body.
   const bodyHeight=kind=>guardPixels[kind]?guardPixels[kind]*stats[kind].size*FIGHTER_SCALE/270:0;
-  const api={bodyHeight,draw,scene,shadows,camera,zoom,createPainter,icons,trailPose,warmFighters};
+  // One pose of a fighter, or one object, for scenes that draw them by hand.
+  function cut(kind,pose){
+    const image=images[kind],tile=frames[kind]?.[pose];if(!image?.naturalWidth||!tile)return null;
+    const height=bodyHeight(kind)*(heights[pose]||1),width=height*tile[2]/tile[3];
+    return {image,tile,width,height,offset:-width*(anchors[pose]??.5)};
+  }
+  function still(key){
+    if(!lookup[key])return null;
+    const [sheet,index]=lookup[key],image=images[sheet];return image?.naturalWidth?{image,tile:frames[sheet][index]}:null;
+  }
+  const api={hand,grip,cut,still,bodyHeight,draw,scene,shadows,camera,zoom,createPainter,icons,trailPose,warmFighters};
   return api;
 })();
