@@ -164,3 +164,28 @@ test("a grabbed rival is carried on the hands and lands flat in front",()=>{
     g.tick(1.6);assert.equal(g.run("cpu.action"),"idle");assert.equal(g.run("cpu.y===FLOOR"),true);
   }
 });
+test("the wet concrete slides the rival up to Peluche, open to the uppercut",()=>{
+  for(const kind of KINDS.filter(k=>k!=="peluche")){
+    const g=arena("peluche",kind,400,610);
+    g.run('held.right=true;attack(player,"special");held.right=false');
+    let slid=false;for(let i=0;i<150&&!g.run("cpu.slide&&cpu.slide.rest>.05");i++){g.tick(1/120);slid||=g.run("!!cpu.slide");g.run("draw()");}
+    assert.ok(slid,kind);assert.ok(g.run("cpu.x-player.x")<110,kind+" ends in front");
+    const hp=g.run("cpu.health");g.run('held.down=true;performAction("punch");held.down=false');g.tick(.35);
+    assert.ok(g.run("cpu.health")<hp,kind+" takes the uppercut");assert.equal(g.run("cpu.slide"),null);
+  }
+  const g=arena("peluche","angel",400,610);g.run('held.right=true;attack(player,"special");held.right=false');g.tick(2.6);
+  assert.equal(g.run("cpu.slide"),null);assert.equal(g.run("cpu.action"),"idle");
+});
+test("every 100% power opens with its cut-in, explodes with sound and gives control back",()=>{
+  for(const [i,kind] of KINDS.entries())for(const side of [1,-1]){
+    const g=arena(kind,KINDS[(i+3)%10],side>0?340:620,side>0?620:340);g.tick(.05);
+    g.run('var heard=[];const start=startCombatSound;startCombatSound=(name,at)=>{heard.push(name);return start(name,at)};held.down=true;performAction("special");held.down=false');
+    for(let n=0;n<200&&!g.run("!!workCinematic");n++)g.tick(1/120);
+    assert.ok(g.run("workCinematic.prelude>0"),kind);g.run("draw()");assert.equal(g.run("cpu.health"),100);
+    let blast=false;for(let n=0;n<160&&g.run("!!workCinematic");n++){g.tick(1/24);g.run("draw()");blast||=g.run('effects.some(e=>e.type==="blast"&&e.radius>=.8)');}
+    assert.ok(blast,kind);assert.ok(g.run("cpu.health")<80,kind);
+    const heard=[...g.run("heard")];assert.ok(heard.includes("superCharge")&&heard.includes(g.run(`superShow.SHOWS.${kind}[1]`)),kind+heard);
+    g.tick(2.5);g.run("draw()");assert.equal(g.run("player.action"),"idle",kind);assert.equal(g.run("cpu.action"),"idle",kind);
+    assert.equal(g.run("effects.some(e=>e.type==='blast')"),false);
+  }
+});

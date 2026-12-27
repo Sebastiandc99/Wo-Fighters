@@ -37,6 +37,9 @@ de `edition`, y en `arena/rincon.js`; las pruebas están en `tests/arcade.test.c
 - Rodar se recarga en 1,35 s. Golpear a quien ataca o falla suma 20% de daño.
 - Cualquier golpe conectado se puede cancelar con un poder. Tras un gancho entra un solo golpe extra.
 - La CPU del torneo reacciona en 170 ms o más y cubre 74% como máximo.
+- Los súper poderes abren con el retrato del personaje, mueven la cámara y cierran con una explosión (`arena/supers.js`).
+- El hormigón de Peluche hace resbalar al rival hasta él y lo deja abierto a un gancho.
+- Los sonidos nuevos salen de `scripts/build-alt-audio.py` y `scripts/build-super-audio.py`.
 - PRÁCTICA: sin reloj, con vida y energía recargables; el rival se cambia desde la pausa.
 
 ## Verificación

@@ -113,8 +113,10 @@ window.rinconArena = (() => {
     }
     if(workCinematic?.owner===f) {
       const {elapsed:t,impactAt}=workCinematic;
+      if(f.kind==='fernando')return superShow.fernandoPose(t);
+      if(workCinematic.prelude>0)return 15;
+      if(f.kind==='dario'||f.kind==='gabriel')return t>impactAt+.24?15:f.kind==='gabriel'?(t<.5?9:t<1.62?4:t<impactAt-.12?12:1):t<.95?12:4;
       if(t>impactAt+.38)return 0;
-      if(f.kind==='fernando')return t<.24?15:t<1.06?6:t<2.15?4:t<2.65?1:0;
       if(f.kind==='matias'||f.kind==='tren'||f.kind==='angel')return t<.4?12:t<.83?4:0;
       if(f.kind==='german')return t<.3?15:4;
       return t<.20?9:4;
