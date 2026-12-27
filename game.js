@@ -499,9 +499,8 @@ if(edition)for(const [name,file,volume] of [["cable","cableBolt-v1",.62],["volta
 const BODY_FALLS = edition ? ["bodyFall","bodyFall2","bodyFall3"] : ["bodyFall"];
 if(edition)BODY_FALLS.forEach((name,i)=>{COMBAT_AUDIO[name]={src:`assets/wo-bodyDrop-${"abc"[i]}-v1.wav`,volume:1.25,start:0,loop:false};});
 let bodyFalls = 0;
-// The 100% powers land sooner in the 3D edition (scripts/build-super-timing.py).
-if(edition)for(const name of ["hookSuper","containerSuper","concreteSuper","stormSuper","transformerSuper","safetySuper","lizardRain","flightSuper","fireSuper"])
-  COMBAT_AUDIO[name]={...COMBAT_AUDIO[name],src:"assets/wo-"+name+"-fast-v1.mp3"};
+// Heraldo's 100% power is staged in another order there (scripts/build-fire-super.py).
+if(edition)COMBAT_AUDIO.fireSuper={...COMBAT_AUDIO.fireSuper,src:"assets/wo-fireSuper-v4.mp3"};
 // Each attack/projectile owns its own voice; removing one never stops another.
 const combatSounds = new Set();
 const EXTRA_AUDIO = {
@@ -4815,12 +4814,12 @@ function startWorkCinematic(owner) {
   clearCornerCameo();
   const target=owner===player?cpu:player;
   const duration=owner.kind==="dario"?3.65:owner.kind==="matias"?4.15:owner.kind==="german"?3.25:owner.kind==="fernando"?4.9:owner.kind==="gabriel"?2.85:owner.kind==="linares"?3.1:owner.kind==="tren"?2.8:owner.kind==="peluche"?2.65:1.85;
-  // The 3D edition plays the wind-up faster (its sounds are cut to match) and
-  // accepts a guard only at the very start, while the portrait crosses the screen.
+  // The 3D edition accepts a guard only at the very start, while the portrait
+  // crosses the screen.
   const impactAt=owner.kind==="dario"?2.40:owner.kind==="matias"?3.30:owner.kind==="german"?2.10:owner.kind==="fernando"?3.35:owner.kind==="gabriel"?2.05:owner.kind==="linares"?2.05:owner.kind==="tren"?1.95:owner.kind==="peluche"?1.90:1.12;
   workCinematic={owner,target,elapsed:0,duration,impactAt,impact:false,originX:owner.x,impactX:target.x,direction:owner.facing,
     guardEligible:target.grounded && !target.safetyHold && !target.concreteHold && ["idle","block"].includes(target.action),initialGuard:target.guarding,
-    prelude:edition?superShow.PRELUDE:0,clock:0,tempo:edition?superShow.TEMPO[owner.kind]:1,
+    prelude:edition?superShow.PRELUDE:0,clock:0,
     sound:edition||owner.kind==="gabriel"?null:startCombatSound(owner.specialStyle)};
   if(edition)startCombatSound("superCharge");
   pauseMusic();
@@ -4870,7 +4869,7 @@ function updateWorkCinematic(dt) {
     if(["tren","linares"].includes(c.owner.kind))startCombatSound("arcStorm");
     return;
   }
-  c.clock+=dt;c.elapsed+=c.impact?dt:dt*c.tempo;advanceCombatSounds(dt);
+  c.clock+=dt;c.elapsed+=dt;advanceCombatSounds(dt);
   updateWorkGuard(c);
   if(c.owner.kind==="matias")updateLizardRain(c,dt);
   updateParticles(dt);updateEffects(dt);screenShake=Math.max(0,screenShake-dt*24);

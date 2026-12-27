@@ -314,10 +314,13 @@ test("a special must be covered while the portrait crosses the screen; later is 
     assert.ok(covered>0&&covered<late*.5,`${kind} ${covered} ${late}`);assert.ok(Math.abs(dropped-late)<.01,`${kind} keeps holding`);
   }
 });
-test("the quicker specials play sounds cut to the same length",()=>{
-  const fs=require("node:fs"),path=require("node:path"),g=arena();
-  for(const cue of ["hookSuper","containerSuper","concreteSuper","stormSuper","transformerSuper","safetySuper","lizardRain","flightSuper","fireSuper"]){
-    const src=g.run(`COMBAT_AUDIO.${cue}.src`);assert.match(src,/fast/);assert.ok(fs.existsSync(path.join(__dirname,"..",src)),cue);
+test("only the time to cover is short: every special keeps its full length after the portrait",()=>{
+  const LENGTH={angel:1.85,primitivo:1.85,peluche:2.65,tren:2.8,linares:3.1,gabriel:2.85,german:3.25,matias:4.15,dario:3.65,fernando:4.9};
+  for(const kind of KINDS){
+    const g=arena(kind,kind==="angel"?"german":"angel",340,620);g.run('held.down=true;performAction("special");held.down=false');
+    for(let i=0;i<60&&!g.run("!!workCinematic");i++)g.tick(1/120);
+    let t=0;while(g.run("!!workCinematic")&&t<8){g.tick(1/60);t+=1/60;}
+    assert.ok(Math.abs(t-LENGTH[kind]-g.run("superShow.PRELUDE"))<.06,`${kind} ${t}`);
   }
 });
 test("Ángel's wrecking ball comes down and sweeps the stage: any distance hits, guarding stops it, a jump clears it",()=>{

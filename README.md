@@ -39,7 +39,7 @@ de `edition`, y en `arena/rincon.js`; las pruebas están en `tests/arcade.test.c
 - Cualquier golpe conectado se puede cancelar con un poder. Tras un gancho entra un solo golpe extra.
 - La CPU del torneo reacciona en 170 ms o más y cubre 74% como máximo.
 - Los súper poderes abren con el retrato del personaje, mueven la cámara y cierran con una explosión (`arena/supers.js`).
-- Un súper solo se puede cubrir en los primeros 0,45 s, mientras pasa el retrato, y hay que mantener la guardia hasta el golpe. Después ya no se alcanza. La preparación de cada súper es entre 1,3 y 1,6 veces más rápida que en la edición clásica (`TEMPO` en `arena/supers.js`); sus sonidos se recortan igual con `scripts/build-super-timing.py`.
+- Un súper solo se puede cubrir en los primeros 0,45 s, mientras pasa el retrato, y hay que mantener la guardia hasta el golpe. Después ya no se alcanza. La animación dura lo mismo que en la edición clásica; lo corto es la ventana para cubrirse (`GUARD_WINDOW` en `arena/supers.js`).
 - Lo que un personaje lleva en la mano sale de `edition.hand` y se tapa con sus propios dedos con `edition.grip` (`arena/rincon.js`).
 - El hormigón de Peluche hace resbalar al rival hasta él y lo deja abierto a un gancho.
 - Los segundos poderes se animan en `arena/alts.js` con objetos modelados y renderizados en 3D (bola de demolición, cartel, jabalina, viga, valija, ropa, humo, hormigón y piedras). Los modelos están en `scripts/props3d` (Blender 4.5, `pip install bpy`): `PROPS_OUT=carpeta python powers.py` los renderiza y `python pack.py carpeta` arma `arena/props-v1.webp` y `arena/props.js`. El humo, el polvo y los escombros del resto de los golpes usan los mismos objetos.

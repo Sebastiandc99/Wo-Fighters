@@ -3,10 +3,9 @@
 // explosions and the longer choreographies. Damage and timing live in game.js.
 const superShow = (() => {
   const PRELUDE=.5, BLAST_LIFE=1.55;
-  // Seconds in which a rival can still cover, and how much faster than its
-  // choreography each wind-up runs. scripts/build-super-timing.py cuts the sounds.
+  // Seconds in which a rival can still cover: the power itself keeps its full
+  // length, but a guard that is not up by then no longer goes up.
   const GUARD_WINDOW=.45;
-  const TEMPO={angel:1.3,primitivo:1.3,peluche:1.6,tren:1.55,linares:1.6,gabriel:1.5,german:1.6,matias:1.5,dario:1.6,fernando:1.35};
   // Hot to cold, then smoke.
   const THEMES={
     fire:['#fffbe0','#ffd95e','#ff861c','#c22f0b','#2a2220'],
@@ -469,5 +468,5 @@ const superShow = (() => {
   const flash=()=>{ // one decaying flash per main explosion, outside the camera
     for(const e of effects)if(e.type==='blast'&&e.radius>=.8){const t=e.maxLife-e.life;if(t>=0&&t<.13){ctx.save();ctx.globalAlpha=.62*(1-t/.13)*Math.min(1,e.radius);ctx.fillStyle=THEMES[e.color][1];ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);ctx.restore();}}
   };
-  return {PRELUDE,SHOWS,impact,blast,cues,camera,drawCutIn,drawFrame,drawBlasts,flash,drawGantt,drawFlight,drawWreck,GUARD_WINDOW,TEMPO,containerFrame,paddle,drawPaddle,moveFernando,fernandoPose,fernandoMotion,fernandoVictimPose,drawFire,drawRain};
+  return {PRELUDE,SHOWS,impact,blast,cues,camera,drawCutIn,drawFrame,drawBlasts,flash,drawGantt,drawFlight,drawWreck,GUARD_WINDOW,containerFrame,paddle,drawPaddle,moveFernando,fernandoPose,fernandoMotion,fernandoVictimPose,drawFire,drawRain};
 })();
