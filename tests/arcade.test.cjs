@@ -189,3 +189,8 @@ test("every 100% power opens with its cut-in, explodes with sound and gives cont
     assert.equal(g.run("effects.some(e=>e.type==='blast')"),false);
   }
 });
+test("a power that holds the rival hurts less and the cable hurts more",()=>{
+  const damage=(kind,rival="angel")=>{const g=arena(kind,rival,300,480);g.run('attack(player,"special")');let held=0;for(let i=0;i<320;i++){g.tick(1/120);held+=g.run("cpu.safetyHold>0")?1/120:0;g.run("i%9||draw()".replace("i",i));}return [100-g.run("cpu.health"),held];};
+  const [chain,held]=damage("german"),[cable]=damage("linares"),[bolt]=damage("tren");
+  assert.ok(chain<bolt*.5&&held>1.8&&held<2.1);assert.ok(cable>bolt*1.12&&cable<bolt*1.3);
+});

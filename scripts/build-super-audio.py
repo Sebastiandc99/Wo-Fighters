@@ -37,3 +37,24 @@ squish=[(i*.055,.5,fade(sweep(.09,rng.uniform(130,240),rng.uniform(320,600)),.00
 write('superToxic',mix(1.8,(0,.9,crack),(0,.8,recorded),(0,1,boom(.7,110,34,6)),(0,.8,noise(.9,250,2400)*np.exp(-seconds(.9)*5)),*squish,(.1,.4,rumble(1.4,80,900,2.8))),2.3)
 # A shorter blast under every ordinary special that connects.
 write('powerHit',mix(.72,(0,1,crack),(0,.75,clip('wo-flightSuper-v2.mp3',2.40,.6)),(0,1,boom(.45,135,40,9)),(.02,.45,rumble(.6,100,1500,6)),(.05,.3,debris(.62,8,800,5000,.08))),2.3)
+
+# Real arcs re-strike on every half cycle of the mains: a harsh 100 Hz crackle
+# with drop-outs, over the hum of the equipment.
+def arc(length,rate=100,dropout=.22,gate=None):
+    n=int(length*RATE);t=np.arange(n)/RATE;out=np.zeros(n);hiss=noise(length,1100,13000);snap=noise(length,2500,15000)
+    at=0.0
+    while at<length:
+        k=int(at*RATE);m=min(n-k,int(RATE/rate))
+        if m>4 and rng.random()>dropout:
+            power=rng.uniform(.35,1)
+            out[k:k+m]+=hiss[k:k+m]*np.exp(-np.arange(m)/RATE*rng.uniform(260,700))*power
+            if rng.random()<.35:out[k:k+m]+=snap[k:k+m]*np.exp(-np.arange(m)/RATE*2200)*1.5
+        at+=1/rate*rng.uniform(.93,1.07)
+    hum=sum(np.sin(2*np.pi*rate*h*t+h)*a for h,a in ((1,.5),(2,.36),(3,.30),(5,.2),(7,.13),(11,.08)))
+    wave=(.75+.25*np.sin(2*np.pi*7.3*t+np.sin(2*np.pi*2.1*t)*2))
+    x=out*.95+np.tanh(hum*2.2)*.30*wave
+    return x if gate is None else x*np.interp(t,np.linspace(0,length,len(gate)),gate)
+strike=noise(.05,1500,15000)*np.exp(-seconds(.05)*75)
+write('arcShot',mix(.95,(0,1.2,strike),(0,1,arc(.9,100,.15,[.9,1,.8,.6,.3,0])),(0,.6,thump(.18,220,60,18)),(.12,.7,strike),(.31,.5,strike)),2.2)
+write('arcBody',mix(1.15,(0,1,strike),(0,1,arc(1.1,120,.30,[1,.8,1,.55,.9,.4,.6,.15,0])),*[(at,.6,strike) for at in (.17,.29,.52,.74)]),2.2)
+write('arcStorm',mix(2.35,(0,.9,arc(2.3,100,.34,[.05,.2,.3,.45,.55,.7,.85,1,.95])),*[(at,.35+.25*at,strike) for at in (.3,.55,.82,1.05,1.22,1.4,1.55,1.68,1.8,1.9)]),2.0)

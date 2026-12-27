@@ -40,6 +40,8 @@ de `edition`, y en `arena/rincon.js`; las pruebas están en `tests/arcade.test.c
 - Los súper poderes abren con el retrato del personaje, mueven la cámara y cierran con una explosión (`arena/supers.js`).
 - El hormigón de Peluche hace resbalar al rival hasta él y lo deja abierto a un gancho.
 - Los sonidos nuevos salen de `scripts/build-alt-audio.py` y `scripts/build-super-audio.py`.
+- Balance de la edición 3D: la cadena de Germán hace 8 de daño base e inmoviliza 2 s; el cable de Linares hace 28.
+- Los rayos se dibujan en `arena/electric.js`: arcos fractales con profundidad.
 - PRÁCTICA: sin reloj, con vida y energía recargables; el rival se cambia desde la pausa.
 
 ## Verificación

@@ -315,7 +315,7 @@ const superShow = (() => {
     }
     ctx.restore();
   }
-  const cues=kind=>['superCharge','powerHit',SHOWS[kind]?.[1]].filter(Boolean);
+  const cues=kind=>['superCharge','powerHit',SHOWS[kind]?.[1],...(['tren','linares'].includes(kind)?['arcShot','arcBody','arcStorm']:[])].filter(Boolean);
   const drawBlasts=()=>{for(const e of effects)if(e.type==='blast')drawBlast(e);};
   const flash=()=>{ // one decaying flash per main explosion, outside the camera
     for(const e of effects)if(e.type==='blast'&&e.radius>=.8){const t=e.maxLife-e.life;if(t>=0&&t<.13){ctx.save();ctx.globalAlpha=.62*(1-t/.13)*Math.min(1,e.radius);ctx.fillStyle=THEMES[e.color][1];ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);ctx.restore();}}

@@ -519,17 +519,6 @@ window.rinconArena = (() => {
       }
       ctx.drawImage(lights.get(color),x-w,y-h,2*w,2*h);
     }
-    function orb(x,y,t,r){
-      ctx.save();ctx.translate(x,y);ctx.imageSmoothingEnabled=true;ctx.globalCompositeOperation='lighter';
-      glow(0,0,r*1.65,r*1.65,'#1274ff');
-      for(let i=0;i<3;i++){
-        ctx.rotate(2.094);ctx.strokeStyle='#60dfff';ctx.lineWidth=1.8;
-        ctx.beginPath();ctx.ellipse(0,0,r,r*.37,t*.9,0,Math.PI*2);ctx.stroke();
-        const a=t*9+i*2.8,s=1/(1+.48*Math.sin(a));
-        ctx.save();ctx.rotate(t*.9);glow(Math.cos(a)*r,Math.sin(a)*r*.37,r*s*.21,r*s*.21,'#99efff');ctx.restore();
-      }
-      ctx.restore();
-    }
     function burst(x,y,q,color){
       ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=(1-q)*.92;
       for(let i=0;i<44;i++){
@@ -555,7 +544,7 @@ window.rinconArena = (() => {
       }
       ctx.restore();
     }
-    return {prop,debris,chainAttack,throwChain,wrapChain,cable,block,orb,burst,cigarette,flame,glow};
+    return {prop,debris,chainAttack,throwChain,wrapChain,cable,block,burst,cigarette,flame,glow};
   }
   const iconProps={
     dario:['personnelBus','regionalPlane'],angel:['load','hook'],primitivo:['forklift','container'],
@@ -583,14 +572,14 @@ window.rinconArena = (() => {
         }else if(kind==='gabriel'){
           for(let k=0;k<3;k++)fx.block(13+k*30,21+26*k,75,16,i?'#ff3263':'#42caff',k);
         }else if(kind==='tren'){
-          fx.orb(84,47,.7,33);
+          electricity.orb(84,47,.7,33,g,fx.glow);
           if(i)fx.burst(84,46,.27,'#3d85ff');
         }else if(kind==='fernando'){
           for(let k=0;k<3;k++)fx.cigarette(79,25+k*22,1,-.21,2.3);
         }else if(kind==='german'){
           fx.throwChain(21,62,147,31,.29,2.1);
         }else if(kind==='linares'){
-          fx.cable({y:48,age:.65,direction:1},126,9,48);fx.orb(139,48,.46,16);
+          fx.cable({y:48,age:.65,direction:1},126,9,48);electricity.orb(139,48,.46,16,g,fx.glow);
         }else return;
         c.style.cssText='width:100%;height:100%;object-fit:contain;filter:drop-shadow(2px 3px 1px #000b)';
         img.replaceWith(c);

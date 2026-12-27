@@ -210,6 +210,10 @@ const stats = {
 };
 
 // Reference strong hit 10 maps to the existing 5-point uppercut; bars stay normalized.
+// 3D arena balance: a power that also holds the rival hurts less, and the cable,
+// which has no extra effect, hurts more than the rest.
+const SAFETY_HOLD = edition ? 2 : 3;
+if (edition) { stats.german.powerDamage = 8; stats.linares.powerDamage = 28; }
 const powerDamage = f => ["angel","primitivo","peluche","tren","linares","gabriel","fernando","german","matias","dario"].includes(f.kind) ? stats[f.kind].powerDamage : stats[f.kind].powerDamage * .5;
 const mobilityTempo = f => .82 + stats[f.kind].agility * .035;
 const DAMAGE_SCALE = .70;
@@ -365,7 +369,7 @@ function powerGuide(kind, rivalKind) {
   if (!p) return "";
   const resistance=rivalKind ? stats[rivalKind].resistance : 100;
   const percent=damage=>(damage*DAMAGE_SCALE*100/resistance).toLocaleString("es-AR",{maximumFractionDigits:1})+"%";
-  return `<div class="power-entry"><strong>${p.common}</strong><span>Daño <b>${percent(s.powerDamage)}</b> · Energía <b>30%</b></span>${kind==="peluche"?'<span class="hold-note">Inmoviliza 3 s · permite golpear al rival</span>':kind==="german"?'<span class="hold-note">Cadena helicoidal roja y blanca · inmoviliza 3 s</span>':''}</div>`
+  return `<div class="power-entry"><strong>${p.common}</strong><span>Daño <b>${percent(s.powerDamage)}</b> · Energía <b>30%</b></span>${kind==="peluche"?'<span class="hold-note">Inmoviliza 3 s · permite golpear al rival</span>':kind==="german"?'<span class="hold-note">Cadena helicoidal roja y blanca · inmoviliza '+SAFETY_HOLD+' s</span>':''}</div>`
     + `<div class="power-entry"><strong>${p.super}</strong><span>Daño <b>${percent(p.superDamage)}</b> · Energía <b>100%</b></span>${kind==="matias"?'<span class="hold-note">Lagartijas adheridas · daño en varios ataques</span>':''}</div>`
     + (edition?`<div class="power-entry"><strong>→★ ${ALT_POWERS[kind].name}</strong><span>${ALT_POWERS[kind].hint} · Daño <b>${percent(ALT_POWERS[kind].damage)}</b> · Energía <b>30%</b></span></div>`
       + `<div class="power-entry"><strong>→G ${SIGNATURES[kind].name}</strong><span>Golpe propio${SIGNATURES[kind].armor?" · aguanta un golpe":""}</span></div>`:"");
@@ -386,8 +390,8 @@ function updateSelectionGuide(kind) {
     const damage=((i?p.superDamage:s.powerDamage)*DAMAGE_SCALE).toLocaleString("es-AR",{maximumFractionDigits:1});
     const energy=i?100:30;
     const hold=["peluche","german"].includes(kind)&&!i;
-    const details=`${name}: daño ${damage}% contra resistencia 100; energía ${energy}%${hold?"; inmoviliza 3 segundos":""}`;
-    return `<div class="skill-medal ${i?"super-medal":""}" role="img" aria-label="${details}" title="${details}"><span class="skill-type">${i?"SÚPER":"COMÚN"}</span><div class="skill-art"><img src="assets/${art[i]}" alt="" draggable="false"></div><span class="skill-damage">${icon("hit")}<b>${damage}%</b></span><span class="skill-cost">${icon("bolt")}${energy}%</span>${hold?'<span class="skill-effect">INMÓVIL · 3 s</span>':''}</div>`;
+    const details=`${name}: daño ${damage}% contra resistencia 100; energía ${energy}%${hold?`; inmoviliza ${kind==="german"?SAFETY_HOLD:3} segundos`:""}`;
+    return `<div class="skill-medal ${i?"super-medal":""}" role="img" aria-label="${details}" title="${details}"><span class="skill-type">${i?"SÚPER":"COMÚN"}</span><div class="skill-art"><img src="assets/${art[i]}" alt="" draggable="false"></div><span class="skill-damage">${icon("hit")}<b>${damage}%</b></span><span class="skill-cost">${icon("bolt")}${energy}%</span>${hold?`<span class="skill-effect">INMÓVIL · ${kind==="german"?SAFETY_HOLD:3} s</span>`:''}</div>`;
   }).join("");
   const meters=[["shield","RESIST.","Resistencia",s.resistance,200],["bolt","VELOC.","Velocidad",s.agility,10],["fist","FUERZA","Fuerza",s.normalDamage,10]].map(([symbol,label,name,value,max])=>
     `<div class="arcade-stat" title="${name}: ${value}${max===10?'/10':''}"><span class="stat-symbol">${icon(symbol)}</span><span class="stat-body"><span class="stat-label">${label}</span><span class="stat-meter" role="meter" aria-label="${name}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}"><i style="width:${value/max*100}%"></i></span></span></div>`).join("");
@@ -474,7 +478,7 @@ const COMBAT_AUDIO = {
   // Second powers of the 3D edition (scripts/build-alt-audio.py).
   ...Object.fromEntries(["altAngel","altPrimitivo","altPeluche","altPelucheHit","altTren","altLinares","altGabriel","altGabrielHit","altFernando","altGerman","altGermanBack","altMatias","altDario"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:["altAngel","altGerman","altGermanBack","altFernando"].includes(name)?1.2:.9,start:0,loop:false}])),
   // Explosions of the special powers (scripts/build-super-audio.py).
-  ...Object.fromEntries(["superCharge","superFire","superThunder","superCrush","superTech","superToxic","powerHit"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="powerHit"?.6:name==="superCharge"?.85:1,start:0,loop:false}])),
+  ...Object.fromEntries(["superCharge","superFire","superThunder","superCrush","superTech","superToxic","powerHit","arcShot","arcBody","arcStorm"].map(name=>[name,{src:"assets/wo-"+name+"-v1.mp3",volume:name==="powerHit"?.6:name==="superCharge"?.85:1,start:0,loop:false}])),
   crash: {src: "assets/jairo-crash-v1.mp3", volume: .8, start: 0, end: 1.8, loop: false},
   water: {src: "assets/paula-water-v2.mp3", volume: .85, start: 0, end: 2.5, loop: false},
   dog: {src: "assets/padrino-bark-v1.wav", volume: 1.15, start: 0, end: .58},
@@ -3832,7 +3836,7 @@ function suspendCombatSounds(includeTails = true) {
 function syncCombatSounds() {
   if (hitStop > 0 || muted || !audioCtx || audioCtx.state !== "running") return;
   for (const voice of combatSounds) {
-    if(state !== "playing" && !(["bodyFall","fireScream","superFire","superThunder","superCrush","superTech","superToxic"].includes(voice.name) && ["roundOver", "finished"].includes(state)))continue;
+    if(state !== "playing" && !(["bodyFall","fireScream","superFire","superThunder","superCrush","superTech","superToxic","arcBody"].includes(voice.name) && ["roundOver", "finished"].includes(state)))continue;
     const cue = COMBAT_AUDIO[voice.name];
     if (voice.source || !cue.buffer) continue;
     if (cue.loop === false && voice.elapsed >= Math.min(cue.end ?? cue.buffer.duration,cue.buffer.duration)-cue.start) continue;
@@ -4772,6 +4776,7 @@ function updateWorkCinematic(dt) {
     c.prelude-=dt;advanceCombatSounds(dt);updateWorkGuard(c);updateParticles(dt);updateEffects(dt);
     if(c.prelude>0)return;
     if(c.owner.kind!=="gabriel")c.sound=startCombatSound(c.owner.specialStyle);
+    if(["tren","linares"].includes(c.owner.kind))startCombatSound("arcStorm");
     return;
   }
   c.elapsed+=dt;advanceCombatSounds(dt);
@@ -4798,7 +4803,7 @@ function updateWorkCinematic(dt) {
       if(!c.blocked){t.fernandoBurn=1.45;c.scream=startCombatSound("fireScream");}
     }
     if(o.kind==="peluche" && !c.blocked)t.concreteCoat=1.1;
-    if(["tren","linares"].includes(o.kind)) {if(!c.blocked)t.electricCoat=1.35;burst(t.x,t.y-100,"#81dcff",40);}
+    if(["tren","linares"].includes(o.kind)) {if(!c.blocked)electrify(t,1.35);burst(t.x,t.y-100,"#81dcff",40);}
     screenShake=18;
     // The cinematic already owns time. Ordinary melee hit-stop used to mute its climax.
     hitStop=0;syncCombatSounds();
@@ -4980,7 +4985,7 @@ function spawnConcrete(owner) {
 // Electrical projectiles sweep their traveled segment: fast bolts cannot tunnel through a rival.
 function spawnVoltaic(owner) {
   const direction=owner.facing,x=owner.x+direction*58,y=owner.y-118;
-  const sound=owner.attackSound||startCombatSound('voltaic');owner.attackSound=null;
+  const sound=owner.attackSound||startCombatSound('voltaic');owner.attackSound=null;if(edition)startCombatSound("arcShot");
   projectiles.push({owner,style:'voltaic',sound,direction,x,y,prevX:x,prevY:y,originX:owner.x,
     vx:direction*1700,vy:0,age:0,life:1,radius:14,damage:powerDamage(owner),spin:0,prevSpin:0,contactDone:false,impactAge:0});
 }
@@ -4995,12 +5000,13 @@ function updateVoltaic(p,dt) {
   if(target.invuln<=0 && !isVanished(target) && overlaps(box,hurtBox(target))) {
     p.contactDone=true;p.x=target.x;p.vx=0;stopCombatSound(p.sound);
     hit(target,p.damage,p.direction*185,0,p.owner,{sourceX:p.owner.x,direction:p.direction,projectile:true,x:p.x,y:p.y});
-    if(target.action==='hit')target.electricCoat=.6;
+    if(target.action==='hit')electrify(target,.6);
     burst(p.x,p.y,'#8cefff',20);addEffect('ring',p.x,p.y,'#d5fbff',44,.22);
   } else if(p.x<STAGE_LEFT || p.x>STAGE_RIGHT) removeConcrete(p);
 }
 // Deterministic jagged branches animate from game time and therefore freeze on pause.
 function drawElectricArc(x1,y1,x2,y2,time,width=3,seed=0) {
+  if(edition){electricity.bolt(ctx,x1,y1,x2,y2,time,width,seed);return;}
   const dx=x2-x1,dy=y2-y1;
   const reusable=mobileRendering && (dy===0 || dx===46 && dy===-32 || dx===25 && dy===49);
   if(!reusable){paintElectricArc(ctx,x1,y1,x2,y2,time,width,seed);return;}
@@ -5052,12 +5058,18 @@ function paintElectricArc(brush,x1,y1,x2,y2,time,width=3,seed=0) {
 }
 function drawVoltaic(p) {
   const x=lerp(p.prevX,p.x,renderAlpha),length=Math.min(150,Math.abs(x-p.originX));
+  if(edition)electricity.floor(p.contactDone?p.x:x,p.contactDone?1-p.impactAge*4:.7,190);
   if(p.contactDone){
     for(let i=0;i<7;i++){const a=i*Math.PI*2/7,r=18+p.impactAge*190;drawElectricArc(p.x,p.y,p.x+Math.cos(a)*r,p.y+Math.sin(a)*r,p.age,2,i);}
     return;
   }
+  if(edition){
+    // Attached to the hands while it is near, then a free discharge with a long tail.
+    const tail=Math.abs(x-p.originX)<430?p.originX+p.direction*52:x-p.direction*380;
+    drawElectricArc(tail,p.y,x,p.y,p.age,9);drawElectricArc(tail,p.y,x,p.y,p.age+.31,4,5);
+    electricity.orb(x,p.y,p.age,30);return;
+  }
   drawElectricArc(x-p.direction*length,p.y,x+p.direction*12,p.y,p.age,5);
-  edition?.orb(x,p.y,p.age,23);
 }
 function drawVoltaicCharge(f,frame) {
   if(f.action!=='special' || f.specialSpawned || workCinematic)return;
@@ -5066,8 +5078,18 @@ function drawVoltaicCharge(f,frame) {
   ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,10+24*q,0,Math.PI*2);ctx.fill();ctx.restore();
   for(let i=0;i<4;i++){const a=i*Math.PI/2+t*13;drawElectricArc(x,y,x+Math.cos(a)*(20+q*18),y+Math.sin(a)*27,t,2,i);}
 }
+// Every electric hit shocks the body for a while, with its own crackle.
+function electrify(f,time) {
+  f.electricCoat=time;
+  if(edition)startCombatSound("arcBody");
+}
 function drawElectricCoat(f,frame) {
   const t=workCinematic?.elapsed??f.animClock;
+  if(edition){
+    // Thrown bodies lie across: wrap the current around the centre of the sprite.
+    const m=frame.motion,h=bodyHeight(f),cx=frame.x+m.dx+Math.sin(m.rotation)*h*.5,cy=frame.y+m.dy-Math.cos(m.rotation)*h*.5,flat=Math.abs(Math.sin(m.rotation)),tall=lerp(h,h*.45,flat);
+    electricity.coat(cx,cy+tall*.5,tall,lerp(stats[f.kind].width*1.25,h*.42,flat),t);return;
+  }
   for(let i=0;i<5;i++){const y=frame.y-35-i*26,x=frame.x+Math.sin(i*6+t*32)*20;drawElectricArc(x-22,y,x+24,y-32,t,1.5,i);}
 }
 function drawStormCinematic(c) {
@@ -5076,8 +5098,8 @@ function drawStormCinematic(c) {
   drawSuperAtmosphere(c);
   // Crown and raised hands lead the eye up to the storm.
   if(edition && age<.5){
-    if(age<0)edition.orb(ownerX,FLOOR-249,t,15+30*smoothstep(t/c.impactAt));
-    else edition.orb(x,FLOOR-55,t,68*(1-age*2));
+    if(age<0)electricity.orb(ownerX,FLOOR-249,t,15+30*smoothstep(t/c.impactAt));
+    else electricity.orb(x,FLOOR-55,t,68*(1-age*2));
   }
   if(t<c.impactAt){
     for(let i=0;i<3;i++)drawElectricArc(ownerX-60+i*60,FLOOR-205,ownerX+Math.sin(t*10+i)*70,FLOOR-260-i*12,t,2.5,i);
@@ -5239,7 +5261,7 @@ function drawConcreteCinematic(c) {
 // Linares keeps the cable anchored to his hand; only its electrified tip collides.
 function spawnCable(owner) {
   const x=owner.x+owner.facing*48,y=owner.y-118;
-  const sound=owner.attackSound||startCombatSound('cable');owner.attackSound=null;
+  const sound=owner.attackSound||startCombatSound('cable');owner.attackSound=null;if(edition)startCombatSound("arcShot");
   projectiles.push({owner,style:'cable',sound,direction:owner.facing,x,y,prevX:x,prevY:y,
     originX:owner.x,age:0,life:.70,radius:14,damage:powerDamage(owner),contactDone:false,impactAge:0});
 }
@@ -5271,8 +5293,8 @@ function updateSafetyChain(p,dt) {
 }
 function applySafetyHold(f) {
   stopFighterSound(f);
-  f.safetyHold=3;f.safetyPose=POSES[f.kind].hit;
-  f.action='hit';f.actionTime=f.actionDuration=3;f.moveSpec=null;
+  f.safetyHold=SAFETY_HOLD;f.safetyPose=POSES[f.kind].hit;
+  f.action='hit';f.actionTime=f.actionDuration=SAFETY_HOLD;f.moveSpec=null;
   f.vx=f.vy=f.moveIntent=0;f.knockdown=null;f.crouching=f.guarding=false;
   f.queuedAction=null;f.queueTime=0;f.kickStyle=null;f.airAttack=f.lowAttack=false;
   f.specialSpawned=true;resetMeleeChain(f);
@@ -5336,7 +5358,7 @@ function drawSafetyHelix(frame,progress,behind,radius) {
   ctx.restore();
 }
 function drawSafetyRestraint(f,frame,behind=false) {
-  const progress=smoothstep(Math.min(1,(3-f.safetyHold)/.28));
+  const progress=smoothstep(Math.min(1,(SAFETY_HOLD-f.safetyHold)/.28));
   drawSafetyHelix(frame,progress,behind,(stats[f.kind].width+17)*FIGHTER_SCALE);
   if(behind)return;
   ctx.save();ctx.textAlign='center';ctx.font='bold 12px Arial';ctx.lineWidth=3;ctx.strokeStyle='#291e25';ctx.fillStyle='#fff5df';
@@ -5454,13 +5476,14 @@ function updateCable(p,dt) {
   if(target.invuln<=0 && !isVanished(target) && overlaps(box,hurtBox(target))) {
     p.contactDone=true;
     hit(target,p.damage,p.direction*210,0,p.owner,{sourceX:p.originX,direction:p.direction,projectile:true,x:target.x,y:p.y});
-    if(target.action==='hit')target.electricCoat=.65;
+    if(target.action==='hit')electrify(target,.65);
     stopCombatSound(p.sound);
     burst(target.x,p.y,'#95edff',20);addEffect('ring',target.x,p.y,'#d5fbff',40,.22);
   }
 }
 function drawCable(p) {
-  const x=lerp(p.prevX,p.x,renderAlpha),handX=p.owner.x+p.direction*48,handY=p.owner.y-118;
+  let x=lerp(p.prevX,p.x,renderAlpha);const handX=p.owner.x+p.direction*48,handY=p.owner.y-118;
+  if(edition&&p.contactDone){const end=rivalOf(p.owner).x;x=p.direction>0?Math.min(x,end):Math.max(x,end);} // it ends in the body it hit
   ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
   if(edition)edition.cable(p,x,handX,handY);
   else for(const [width,color] of [[8,'#08131c'],[4,'#52616f'],[1,'#abb8c4']]) {
@@ -6274,6 +6297,7 @@ function launchAlt(f) {
     for(const p of projectiles)if(p.style==="alt"&&p.alt==="peluche"&&p.owner===f)p.life=Math.min(p.life,.2);
     add({x:Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,f.x+d*185)),life:5.2});startCombatSound("altPeluche");
   }
+  if(["tren","linares"].includes(f.kind))startCombatSound("arcShot");
   if(f.kind==="tren"){add({life:.34});f.invuln=Math.max(f.invuln,.08);startCombatSound("altTren");}
   if(f.kind==="linares"){add({life:.52});startCombatSound("altLinares");screenShake=Math.max(screenShake,6);}
   if(f.kind==="fernando"){add({life:3.6});smokeBurst(f.x,FLOOR-80,26);startCombatSound("altFernando");}
@@ -6307,13 +6331,13 @@ function updateAlt(p,dt) {
     p.x=o.x;if(Math.floor(p.age*40)%2)addAfterimage(o);
     if(!p.contactDone&&touchable&&near(34)&&Math.abs(t.y-o.y)<120){
       p.contactDone=true;o.vx=p.direction*90;
-      if(altHit(o,p.damage,{knock:330}))t.electricCoat=.8;
+      if(altHit(o,p.damage,{knock:330}))electrify(t,.8);
     }
   }
   if(p.alt==="linares"&&!p.contactDone&&touchable){
     const reach=p.age*780;
     if(t.y>FLOOR-26&&Math.abs(Math.abs(t.x-p.originX)-reach)<46){
-      p.contactDone=true;if(altHit(o,p.damage,{low:true,direction:Math.sign(t.x-p.originX)||1,knock:180,lift:-190}))t.electricCoat=.9;
+      p.contactDone=true;if(altHit(o,p.damage,{low:true,direction:Math.sign(t.x-p.originX)||1,knock:180,lift:-190}))electrify(t,.9);
     }
   }
   if(p.alt==="fernando"){
@@ -6387,11 +6411,11 @@ function drawAlt(p) {
     drawSlick(p,x,t,d,fade);
   }else if(p.alt==="tren"){
     for(let i=0;i<3;i++)drawElectricArc(p.originX,FLOOR-60-i*45,x+d*30,FLOOR-70-i*35,t+i,2,i);
-    edition.orb(x+d*36,FLOOR-104,t,30);
+    electricity.orb(x+d*36,FLOOR-104,t,30);
   }else if(p.alt==="linares"){
     const r=t*780;
     for(const s of [-1,1])for(let i=0;i<4;i++){const a=x+s*Math.max(0,r-i*26);drawElectricArc(a,FLOOR,a+s*12,FLOOR-(62-i*13),t+i*.1,2.4,i+s);}
-    ctx.strokeStyle="#7fe3ff";ctx.lineWidth=5*fade;ctx.beginPath();ctx.ellipse(x,FLOOR+2,r,r*.07,0,0,Math.PI*2);ctx.stroke();
+    for(const s of [-1,1]){const a=x+s*r;electricity.floor(a,fade,120);drawElectricArc(x+s*Math.max(0,r-210),FLOOR+2,a,FLOOR+2,t,6,s+9);}
   }else if(p.alt==="german"||p.alt==="stop"){
     const y=FLOOR-112;ctx.translate(x,y);
     if(p.alt==="stop")ctx.rotate(p.spin*d);else{const s=smoothstep(t/.09);ctx.scale(s,s);ctx.fillStyle="#c9d2da";ctx.fillRect(-4,30,8,84);}
