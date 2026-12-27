@@ -2580,7 +2580,8 @@ function draw() {
   drawShadow(player);
   drawShadow(cpu);
   afterimages.forEach(drawAfterimage);
-  if(player.x<=cpu.x){drawFighter(player);drawFighter(cpu);}else{drawFighter(cpu);drawFighter(player);}
+  if(grapple){drawFighter(grapple.target);drawFighter(grapple.owner);} // the arms close over the rival
+  else if(player.x<=cpu.x){drawFighter(player);drawFighter(cpu);}else{drawFighter(cpu);drawFighter(player);}
   if(edition)drawFinisher(true);
   projectiles.forEach(p => { if(p.style==="alt"){if(!["peluche","linares"].includes(p.alt))drawAlt(p);return;} drawProjectileTrail(p); drawProjectile(p); });
   particles.forEach(drawParticle);
@@ -2722,6 +2723,7 @@ function fighterMotion(f) {
     motion.dy=t<1.05?-Math.abs(Math.sin(t*32))*3:0;
     return motion;
   }
+  if (grapple && (f === grapple.owner || f === grapple.target)) return grappleMotion(f, motion);
   if (f.knockdown) {
     const fall = f.knockdown;
     const tilt = fall.phase === "air" ? smoothstep(fall.age / .32)
@@ -6102,7 +6104,7 @@ function resolveGrabs() {
 }
 function beginGrapple(owner,target) {
   owner.attackLanded=true;stopFighterSound(target);resetMeleeChain(target);
-  grapple={owner,target,age:0,bear:!!owner.grabBear,duration:owner.grabBear?.95:.56,startX:target.x,
+  grapple={owner,target,age:0,bear:!!owner.grabBear,duration:owner.grabBear?.95:.76,startX:target.x,
     cpuTech:!humanFighter(target)&&aiEnabled&&!owner.grabBear&&Math.random()<difficulty().guard*.35};
   owner.actionTime=owner.actionDuration=grapple.duration+.24;
   for(const f of [owner,target]){f.vx=f.vy=0;f.queuedAction=null;f.queueTime=0;f.guarding=f.crouching=false;f.moveIntent=0;}
@@ -6122,21 +6124,72 @@ function updateGrapple(dt) {
   const g=grapple,{owner:o,target:t}=g;
   g.age+=dt;o.actionTime=Math.max(.01,o.actionTime-dt);
   if(g.cpuTech&&g.age>.15){breakGrapple();return;}
-  const p=Math.min(1,g.age/g.duration),spacing=(stats[o.kind].width+stats[t.kind].width)*FIGHTER_SCALE*.86;
-  if(g.bear){
-    t.x=o.x+o.facing*spacing*.82;t.y=FLOOR-26*smoothstep(p/.25)-Math.abs(Math.sin(g.age*17))*5;
-    if(Math.floor(g.age*7)!==Math.floor((g.age-dt)*7)){screenShake=4;burst(t.x,t.y-95,"#ffd55b",5);}
-  }else{
-    const lift=smoothstep((p-.30)/.55);
-    t.x=o.x+o.facing*spacing*lerp(1,.55,lift);t.y=FLOOR-88*lift;
-  }
-  t.x=Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,t.x));t.grounded=false;
+  const p=Math.min(1,g.age/g.duration);
+  if(g.bear&&p<.9&&Math.floor(g.age*7)!==Math.floor((g.age-dt)*7)){screenShake=4;burst(t.x,t.y-95,"#ffd55b",5);}
+  if(!g.bear&&p>=GRAB_LIFT&&!g.lifted){g.lifted=true;startCombatSound("meleeSwing");}
+  t.x=Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,grappleBody(g).x));t.y=FLOOR;t.grounded=false;
   if(g.age<g.duration)return;
   grapple=null;t.invuln=0;t.action="idle";t.actionTime=0;
   const damage=(g.bear?ALT_POWERS.primitivo.damage:10*stats[o.kind].normalDamage/9);
-  hit(t,damage,o.facing*300,-300,o,{sourceX:o.x,direction:o.facing,attackType:"uppercut",throwing:true,knockdown:true,unblockable:true,x:t.x,y:t.y-90});
-  if(t.knockdown){t.vx=o.facing*330;t.vy=g.bear?-520:-430;}
-  o.attackConnected=false;o.actionTime=Math.min(o.actionTime,.24);
+  hit(t,damage,o.facing*300,-300,o,{sourceX:o.x,direction:o.facing,attackType:"uppercut",throwing:true,knockdown:true,unblockable:true,x:t.x,y:g.bear?FLOOR-95:FLOOR-22});
+  if(t.knockdown){
+    t.knockdown.juggled=true;
+    if(g.bear){t.vx=o.facing*330;t.vy=-520;}
+    else{
+      // Already flat on the floor: a short bounce instead of a second flight.
+      t.knockdown.age=.4;t.vx=o.facing*170;t.vy=-250;t.flash=.05;
+      dustBurst(t.x,FLOOR,20);debrisBurst(t.x,FLOOR,12);addScar(t.x);screenShake=Math.max(screenShake,8);
+    }
+  }
+  o.attackConnected=false;o.actionTime=o.actionDuration=.26;
+}
+// Where the held body is and how it is turned. The simulation and the drawing
+// share it, so the rival always rests on the hands that hold them.
+const GRAB_LIFT=.30,GRAB_TOP=.60,GRAB_SLAM=.76;
+const bodyHeight=f=>edition?.bodyHeight?.(f.kind)||stats[f.kind].height*FIGHTER_SCALE;
+function grappleBody(g) {
+  const {owner:o,target:t}=g,p=Math.min(1,g.age/g.duration),d=o.facing,H=bodyHeight(o),h=bodyHeight(t);
+  const mix=(a,b,q)=>({x:lerp(a.x,b.x,q),y:lerp(a.y,b.y,q),turn:lerp(a.turn,b.turn,q)});
+  // x is measured from the owner towards the front; y is the height of the body's centre.
+  let pose;
+  if(g.bear){
+    const pull=smoothstep(p/.16),throwAway=smoothstep((p-.90)/.10),shake=Math.sin(g.age*44)*Math.max(0,1-(g.age*7%1)*2.2);
+    pose={x:lerp(H*.60,H*.40,pull)+throwAway*H*.22+shake*2.5,y:h*.5+h*.13*pull+shake*1.5,turn:.04*shake+throwAway*.35};
+  }else{
+    const hold={x:H*.50+Math.sin(g.age*46)*1.6,y:h*.5,turn:-.10},top={x:H*.10,y:H*1.09+h*.12,turn:Math.PI/2},floor={x:H*.72,y:h*.15,turn:Math.PI/2};
+    if(p<GRAB_LIFT){const q=smoothstep(p/.12);pose=mix({x:Math.max(H*.50,Math.abs(g.startX-o.x)),y:h*.5,turn:0},hold,q);}
+    else if(p<GRAB_TOP){
+      const q=smoothstep((p-GRAB_LIFT)/(GRAB_TOP-GRAB_LIFT));pose=mix(hold,top,q);
+      pose.x+=Math.sin(Math.PI*q)*H*.14; // swings around the owner's head, not through it
+    }else if(p<GRAB_SLAM)pose={...top,y:top.y+Math.sin((p-GRAB_TOP)/(GRAB_SLAM-GRAB_TOP)*Math.PI)*5};
+    else{const q=((p-GRAB_SLAM)/(1-GRAB_SLAM))**1.7;pose=mix(top,floor,q);pose.x+=Math.sin(Math.PI*q)*H*.22;}
+  }
+  return {x:o.x+d*pose.x,y:FLOOR-pose.y,turn:d*pose.turn,half:h/2,p};
+}
+function grappleMotion(f,motion) {
+  const g=grapple,b=grappleBody(g),d=g.owner.facing;
+  if(f===g.target){
+    // Sprites turn around their feet; move them so the body turns around its centre.
+    motion.rotation=b.turn;motion.dx=b.x-f.x-Math.sin(b.turn)*b.half;motion.dy=b.y-f.y+Math.cos(b.turn)*b.half;
+    return motion;
+  }
+  if(g.bear){motion.dx=d*3*Math.sin(g.age*44)*Math.max(0,1-(g.age*7%1)*2.2);motion.rotation=-d*.05*smoothstep(b.p/.2);return motion;}
+  const dip=smoothstep((b.p-.18)/.12)*(1-smoothstep((b.p-GRAB_LIFT)/.12));
+  motion.scaleY=1-.07*dip;motion.scaleX=1+.04*dip;
+  if(b.p>GRAB_SLAM)motion.rotation=d*.10*smoothstep((b.p-GRAB_SLAM)/.12);
+  return motion;
+}
+// Hands forward to seize, arm up to hold overhead, forward again to slam, then a crouch.
+function grapplePose(f) {
+  if(grapple&&f===grapple.target)return 3;
+  if(grapple&&f===grapple.owner&&!grapple.bear){
+    const p=grapple.age/grapple.duration;
+    return p<GRAB_LIFT+.08?4:p<GRAB_SLAM+.06?12:p<.98?4:8;
+  }
+  if(f.action!=="grab")return -1;
+  if(f.attackLanded&&!grapple)return f.grabBear?4:f.actionTime>.10?8:0;
+  const progress=actionProgress(f);
+  return progress<.10?9:f.attackLanded||progress<.62?4:0;
 }
 
 // Second powers -------------------------------------------------------------
@@ -6438,6 +6491,7 @@ function updateArcadeCamera(dt) {
     const left=Math.min(player.x,cpu.x),right=Math.max(player.x,cpu.x);
     const tall=Math.max(...fighters.map(f=>FLOOR-f.y+stats[f.kind].height*FIGHTER_SCALE));
     zoom=Math.max(1,Math.min(1.42,VIEW_WIDTH/(right-left+430),385/(tall+42)));
+    if(grapple&&!grapple.bear)zoom=Math.min(zoom,1.16);
     if(finisher&&finisher.phase!=="wait")zoom=Math.min(zoom,1.12);
     if(projectiles.some(p=>p.owner&&["beam","forklift","personnelBus"].includes(p.style)))zoom=Math.min(zoom,1.2);
     center=(left+right)/2-cameraX;

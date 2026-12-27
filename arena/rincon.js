@@ -105,7 +105,8 @@ window.rinconArena = (() => {
   function poseOf(f,frame) {
     if(frame.concrete || f.safetyHold>0 || f.knockdown) return 3;
     if(f.action==='roll')return f.kind==='tren'?0:11;
-    if(f.action==='grab')return actionProgress(f)<.10?9:f.attackLanded||actionProgress(f)<.62?4:0;
+    const hold=grapplePose(f);
+    if(hold>=0)return hold;
     if(f.action==='special'&&f.specialStyle==='alt'&&!workCinematic){
       if(f.counterTime>0)return 9;
       if(f.kind==='tren'&&f.specialSpawned&&actionProgress(f)<.8)return 1;
@@ -206,7 +207,7 @@ window.rinconArena = (() => {
   function shadows(){
     if(workCinematic)return;
     for(const f of fighters){
-      if(isVanished(f)||f.knockdown)continue;
+      if(isVanished(f)||f.knockdown||grapple?.target===f)continue;
       const frame=renderedFighter(f), a=sample(frame,f);
       if(!a)continue;
       const lift=Math.max(0,FLOOR-frame.y),m=frame.motion;
@@ -605,6 +606,8 @@ window.rinconArena = (() => {
     }
     for(const name of names)images[name].decode?.().catch(()=>{});
   }
-  const api={draw,scene,shadows,camera,zoom,createPainter,icons,trailPose,warmFighters};
+  // Drawn height of the standing sprite, for moves that carry a whole body.
+  const bodyHeight=kind=>guardPixels[kind]?guardPixels[kind]*stats[kind].size*FIGHTER_SCALE/270:0;
+  const api={bodyHeight,draw,scene,shadows,camera,zoom,createPainter,icons,trailPose,warmFighters};
   return api;
 })();

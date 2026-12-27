@@ -149,3 +149,18 @@ test("every second power plays its own recorded sound and its impact",()=>{
     for(const cue of cues)assert.ok(fs.existsSync(path.join(__dirname,"..",g.run(`COMBAT_AUDIO.${cue}.src`))),cue);
   }
 });
+test("a grabbed rival is carried on the hands and lands flat in front",()=>{
+  for(const [i,kind] of KINDS.entries())for(const side of [1,-1]){
+    const g=arena(kind,KINDS[(i+1)%10],480,480+70*side);g.tick(.05);
+    g.run('performAction("ability")');while(!g.run("!!grapple"))g.tick(1/120);
+    let top=0;
+    while(g.run("!!grapple")){
+      const b=g.run("grappleBody(grapple)");top=Math.max(top,g.run("FLOOR")-b.y);
+      assert.ok(Number.isFinite(b.x+b.y+b.turn));assert.ok(g.run("FLOOR")-b.y>15);
+      g.run("draw()");g.tick(1/120);
+    }
+    assert.ok(top>g.run("bodyHeight(player)"),kind+" lifts the rival above the head");
+    assert.ok(g.run("(cpu.x-player.x)*player.facing>30&&!!cpu.knockdown"),kind);
+    g.tick(1.6);assert.equal(g.run("cpu.action"),"idle");assert.equal(g.run("cpu.y===FLOOR"),true);
+  }
+});
