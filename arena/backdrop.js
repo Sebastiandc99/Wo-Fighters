@@ -97,7 +97,8 @@ const backdrop = (() => {
     ctx.save();ctx.translate(sx,sy);ctx.rotate(-(bucket));if(full){ctx.fillStyle=index()===2?'#8389a4':'#e2dadd';ctx.beginPath();ctx.ellipse(k*.45,k*.62,k*.52,k*.62,.2,0,TAU);ctx.fill();}ctx.restore();
     put('digbucket',sx,sy,k*1.20,{u:.10,v:.05,angle:-bucket,far});put('digstick',tx,ty,k*3.16,{u:.095,v:.66,angle:-stick,far});put('digboom',bx,by,k*5.6,{u:.054,v:.856,angle:-boom,far});put('dighouse',-k*.33,0,k*3.48,{far});
     if(lit)lights(()=>{glow(k*1.35,-k*1.75,k*1.1,k*.8,'#fff3cf',1);glow(k*3.0,-k*.9,k*3.2,k*1.6,'#ffe7b0',.30);});ctx.restore();
-    if(q>.58&&q<.76){ctx.fillStyle=index()===2?'#a5abc2':'#f3efee';for(let n=0;n<14;n++){const u=((q-.58)*9+n/14)%1;ctx.globalAlpha=.8*(1-u*.4);ctx.fillRect(x+side*(sx+k*(.2+rnd(n)*.9)),y-k*.92+sy+k*(.8+u*1.5),k*.13,k*.20);}ctx.globalAlpha=1;plume(x+side*(sx+k*.5),y-k*1.2,k*1.6,k*1.3,5,.30,{rgb:'240,236,236',lean:18,speed:.8});}
+    // The salt falls inside the box: no further than its edge.
+    if(q>.58&&q<.76){ctx.fillStyle=index()===2?'#a5abc2':'#f3efee';for(let n=0;n<14;n++){const u=((q-.58)*9+n/14)%1,v=y-k*.92+sy+k*(.5+u*2);if(v>y-k*1.98)continue;ctx.globalAlpha=.8*(1-u*.4);ctx.fillRect(x+side*(sx+k*(.2+rnd(n)*.9)),v,k*.13,k*.20);}ctx.globalAlpha=1;plume(x+side*(sx+k*.5),y-k*1.2,k*1.6,k*1.3,5,.30,{rgb:'240,236,236',lean:18,speed:.8});}
     return x+side*sx;
   }
   // Someone walking `far` units along a line: the feet do not slide.
@@ -192,7 +193,7 @@ const backdrop = (() => {
   function lift(){
     const p=pass(24,9,-190,1180,1.5),b=p?null:pass(24,9,1180,-190,13.5),m=p||b;if(!m)return;const d=p?1:-1,w=176,x=m.x,y=358+Math.sin(t*23)*.5,fork=y-16;
     ctx.save();ctx.globalAlpha=.42;ctx.fillStyle='#0c090e';ctx.beginPath();ctx.ellipse(x,y,w*.50,7,0,0,TAU);ctx.fill();ctx.restore();
-    if(p)put('bigbag',x+d*w*.44,fork-3,78,{flip:d});put('forks',x+d*w*.44,fork,62,{flip:d});put('forklift',x-d*w*.06,y,w*.80,{flip:d});beacon(x-d*w*.22,y-w*.63,17,'#ff9a1e');
+    if(p)put('bigbag',x+d*w*.44,fork-3,78,{flip:d});put('forks',x+d*w*.44,fork,62,{flip:d});put('forklift',x-d*w*.06,y,w*.80,{flip:d});beacon(x-d*w*.25,y-w*.80,17,'#ff9a1e');
     lights(()=>{ctx.globalAlpha=.16;glow(x+d*w*.2,y+16,60,12,'#ffb454',.18);});
   }
   const PLANT=[
@@ -245,13 +246,14 @@ const backdrop = (() => {
     ctx.fillStyle=index()===2?'#a9adbf':'#efe6ea';for(let i=0;i<26;i++){const q=(i/26+rnd(i)*.03+t*.09)%1;ctx.globalAlpha=.55+.4*rnd(i,2);ctx.beginPath();ctx.ellipse(lerp(864,957,q),lerp(242.5,188,q)-rnd(i,4),1.6+rnd(i,3)*1.4,1.2+rnd(i,5)*.8,-.5,0,TAU);ctx.fill();}
     for(let i=0;i<9;i++){const q=(i/9+t*1.6)%1;ctx.globalAlpha=.8*(1-q*.4);ctx.fillRect(961+Math.sin(i*4)*1.6,190+q*q*32,1.8,3.4);}ctx.globalAlpha=1;plume(962,222,16,9,5,.34,{rgb:'240,236,238',lean:12,speed:.6});
   }
+  const PILES=[[732,256],[771,212],[800,241],[846,196],[858,194],[905,235],[958,186],[1045,186],[1045,256]];
   // One truck at a time is loaded with three scoops and leaves by the salt flat.
   function harvest(lit){
     const CYCLE=7.2,LOOP=CYCLE*4,c=t%LOOP,q=c/CYCLE,at=650,dust=lit?'90,96,130':'246,238,238';
     let x=at,d=1,moving=false;const inQ=clamp(c/4.6),go=c-CYCLE*3.75;if(inQ<1){x=lerp(-130,at,1-(1-inQ)**1.6);moving=true;}
     if(go>0){d=lerp(1,-1,ease(go/.9));if(Math.abs(d)<.3)d=d<0?-.3:.3;if(go>.9){moving=true;x=at-(go-.9)**2*170;}}
     const n=q<1?0:Math.min(3,Math.floor(q-1)+(q%1>.64?1:0)),load=n/3;
-    const far=pass(23,21,1090,-120,6);if(far)truck(far.x,238,34,-1,{load:1,far:true,lit,dust});
+    const far=pass(23,21,1090,-120,6);if(far)outside(PILES,()=>truck(far.x,238,34,-1,{load:1,far:true,lit,dust}));
     if(x>-125)truck(x,252,74,d,{load:Math.max(0,load),lit,moving,dust});
     digger(716,254,13.4,1,q<1?0:q<3.99?q%1:0,{lit});belt();
   }
