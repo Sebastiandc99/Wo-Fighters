@@ -129,23 +129,21 @@ const craft = (() => {
     }
     if(run<1||t<.46){dust(front,t-.03,34,5,.30*fade,d);chips(front,FLOOR-3,(t%.16)+.04,5,190,Math.floor(t/.16)+2,d*.6,.30);}
   }
-  function hose(f,p){
-    const t=age(f),at=edition.hand(f);if(!at||t<.07||t>.56)return;
-    const d=f.facing,on=clamp((t-.07)/.07)*clamp((.56-t)/.06),flow=p?clamp((p.age+.03)/.08)*clamp((.36-p.age)/.07):0,shake=flow*Math.sin(t*95)*1.6,x=at.x+d*3,y=at.y+shake;
-    ctx.save();ctx.globalAlpha*=on;
-    // Corrugated hose along the floor, up under the arm and into both hands.
-    const from=[f.x-d*170,FLOOR+9],mid1=[f.x-d*44,FLOOR+13],mid2=[f.x-d*30,y+34],end=[x+d*4,y+2];
+  // Fresh concrete flying from one point to another; q bends the arc.
+  function jet(x1,y1,x2,y2,t,flow,width=30,drop=1.7){
+    if(flow<=0)return;const pts=[];for(let i=0;i<=18;i++){const q=i/18;pts.push([lerp(x1,x2,q),y1-10*Math.sin(Math.PI*q)*.6+(y2-y1)*q**drop]);}
+    ctx.save();ctx.globalAlpha*=flow;ctx.lineCap='round';ctx.lineJoin='round';
+    let run=0;for(let i=0;i<18;i++){const a=pts[i],b=pts[i+1];workshop.run('pour',...a,...b,width,t*820-run);run+=Math.hypot(b[0]-a[0],b[1]-a[1]);}
+    for(const [w,k] of [[.67,.16],[.37,.20],[.13,.26]]){ctx.strokeStyle='rgba(214,220,214,'+k+')';ctx.lineWidth=w*width;ctx.beginPath();pts.forEach(([a,b])=>ctx.lineTo(a+2,b-4));ctx.stroke();}
+    for(let i=0;i<5;i++)puff(i,x2+(rand(i,7)-.5)*50,y2-6-12*rand(i,8),16+12*rand(i,9),.5,t*9+i,'#aeb4b0');
+    for(let i=0;i<22;i++){const u=(t*5.5+rand(i))%1,a=(rand(i,2)-.5)*2;ctx.fillStyle=i%3?'#8f9591':'#c3c9c4';ctx.globalAlpha=flow*(1-u*u);ctx.beginPath();ctx.ellipse(x2+a*46*u,y2-(46+30*rand(i,3))*u+70*u*u,2+4*rand(i,4),1.6+3*rand(i,4),a,0,TAU);ctx.fill();}
+    ctx.restore();
+  }
+  // The hose along the floor, up under the arm and into both hands.
+  function pipe(f,at,t,flow){
+    const d=f.facing,shake=flow*Math.sin(t*95)*1.6,x=at.x+d*3,y=at.y+shake,from=[f.x-d*170,FLOOR+9],mid1=[f.x-d*44,FLOOR+13],mid2=[f.x-d*30,y+34],end=[x+d*4,y+2];
     const bez=q=>{const a=1-q;return [a*a*a*from[0]+3*a*a*q*mid1[0]+3*a*q*q*mid2[0]+q*q*q*end[0],a*a*a*from[1]+3*a*a*q*mid1[1]+3*a*q*q*mid2[1]+q*q*q*end[1]];};
-    if(flow>0){
-      const goal=p?slickFront(p):x,pts=[];for(let i=0;i<=18;i++){const q=i/18;pts.push([lerp(x+d*27,goal,q),y+7-10*Math.sin(Math.PI*q)*.6+(FLOOR+2-y-7)*q**1.7]);}
-      ctx.save();ctx.globalAlpha*=flow;ctx.lineCap='round';ctx.lineJoin='round';
-      let run=0;for(let i=0;i<18;i++){const a=pts[i],b=pts[i+1];workshop.run('pour',...a,...b,30,t*820-run);run+=Math.hypot(b[0]-a[0],b[1]-a[1]);}
-      for(const [w,k] of [[20,.16],[11,.20],[4,.26]]){ctx.strokeStyle='rgba(214,220,214,'+k+')';ctx.lineWidth=w;ctx.beginPath();pts.forEach(([a,b])=>ctx.lineTo(a+d*2,b-4));ctx.stroke();}
-      for(let i=0;i<5;i++)puff(i,goal+(rand(i,7)-.5)*50,FLOOR-6-12*rand(i,8),16+12*rand(i,9),.5,t*9+i,'#aeb4b0');
-      for(let i=0;i<22;i++){const u=(t*5.5+rand(i))%1,a=(rand(i,2)-.5)*2;ctx.fillStyle=i%3?'#8f9591':'#c3c9c4';ctx.globalAlpha=flow*(1-u*u);ctx.beginPath();ctx.ellipse(goal+a*46*u,FLOOR+2-(46+30*rand(i,3))*u+70*u*u,2+4*rand(i,4),1.6+3*rand(i,4),a,0,TAU);ctx.fill();}
-      ctx.restore();
-    }
-    ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
     for(const [w,color] of [[24,'#08090b'],[20,'#23262b']]){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(...from);ctx.bezierCurveTo(...mid1,...mid2,...end);ctx.stroke();}
     for(let i=1;i<34;i++){const [ax,ay]=bez(i/34),[bx,by]=bez((i+.35)/34),l=Math.hypot(bx-ax,by-ay)||1,nx=-(by-ay)/l,ny=(bx-ax)/l,wave=1+.07*Math.sin(i*.9-t*42)*flow;
       ctx.strokeStyle='#4a4f57';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(ax+nx*10.5*wave,ay+ny*10.5*wave);ctx.lineTo(ax-nx*10.5*wave,ay-ny*10.5*wave);ctx.stroke();
@@ -154,7 +152,12 @@ const craft = (() => {
     ctx.save();ctx.translate(x,y);ctx.scale(d,1);ctx.rotate(.42);const steel=ctx.createLinearGradient(0,-13,0,13);steel.addColorStop(0,'#eef2f4');steel.addColorStop(.4,'#9aa3aa');steel.addColorStop(1,'#3b4148');
     ctx.fillStyle=steel;ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(31,-10);ctx.lineTo(31,10);ctx.lineTo(0,12);ctx.fill();ctx.fillStyle='#24282d';ctx.beginPath();ctx.ellipse(31,0,3.4,10,0,0,TAU);ctx.fill();
     const band=ctx.createLinearGradient(0,-14,0,14);band.addColorStop(0,'#ffb45c');band.addColorStop(.5,'#e06a10');band.addColorStop(1,'#73300a');ctx.fillStyle=band;ctx.fillRect(-3,-14,9,28);ctx.restore();
-    ctx.restore();edition.grip(f,at,11);
+    edition.grip(f,at,11);ctx.restore();
+  }
+  function hose(f,p){
+    const t=age(f),at=edition.hand(f);if(!at||t<.07||t>.56)return;
+    const d=f.facing,on=clamp((t-.07)/.07)*clamp((.56-t)/.06),flow=p?clamp((p.age+.03)/.08)*clamp((.36-p.age)/.07):0;
+    ctx.save();ctx.globalAlpha*=on;if(p)jet(at.x+d*30,at.y+7,slickFront(p),FLOOR+2,t,flow);pipe(f,at,t,flow);ctx.restore();
   }
 
   // Tren: he is the bolt ----------------------------------------------------------
@@ -279,7 +282,7 @@ const craft = (() => {
     // Far legs first, then tail and trunk in slices, then the near legs.
     const step=Math.sin(run)*.62,back=Math.sin(run+2.4)*.62;
     part(.76,.36,.97,.64,.80,.42,-step*.8);part(.33,.24,.50,.36,.48,.34,back*.3);
-    const slices=14;for(let i=0;i<slices;i++){const u=i/slices,w=1/slices,tail=clamp((.36-u)/.36),lift=bob(u)+Math.sin(run*1.0-u*7)*h*.13*tail,top=u>.75?0:0,cut=u<.17?1:u<.36?.60:u<.62?.70:u<.80?.62:.60;
+    const slices=width>300?64:14;for(let i=0;i<slices;i++){const u=i/slices,w=1/slices,tail=clamp((.36-u)/.36),lift=bob(u)+Math.sin(run*1.0-u*7)*h*.13*tail,top=u>.75?0:0,cut=u<.17?1:u<.36?.60:u<.62?.70:u<.80?.62:.60;
       ctx.drawImage(img,u*width*kx,top,w*width*kx+1,cut*h*ky,X(u),Y(0)+lift-(u>.8?bite*h*.10:0),w*width+.7,cut*h);}
     part(.21,.42,.46,1,.40,.52,back);part(.64,.44,.84,.97,.70,.52,step);
     ctx.restore();
@@ -356,5 +359,5 @@ const craft = (() => {
     }
     hug(true);
   }
-  return {pose,motion,draw,hands,hug,haze,grit,wave,lizard,puff,chips,dust,shade,BALL};
+  return {pose,motion,draw,hands,hug,jet,pipe,haze,grit,wave,lizard,puff,chips,dust,shade,BALL};
 })();

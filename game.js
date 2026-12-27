@@ -319,13 +319,6 @@ const SIGNATURES = {
   matias:{name:"Patada alta",pose:2,startup:.14,active:.12,recovery:.25,reach:116,damage:4.8,knock:230,step:150},
   dario:{name:"Hombro de chofer",pose:1,startup:.13,active:.13,recovery:.30,reach:84,damage:5.4,knock:310,step:430}
 };
-const FINISHERS = {
-  angel:{name:"DESPACHADO",hint:"Izado fuera de obra"}, primitivo:{name:"FRÁGIL",hint:"Listo para exportar"},
-  peluche:{name:"OBRA TERMINADA",hint:"Estatua conmemorativa"}, tren:{name:"SIN TENSIÓN",hint:"Tablero apagado"},
-  linares:{name:"TRANSFORMADO",hint:"Conexión exitosa"}, gabriel:{name:"TAREA CANCELADA",hint:"Fuera del cronograma"},
-  fernando:{name:"HECHO CENIZA",hint:"Pausa para fumar"}, german:{name:"EXPULSADO",hint:"Acta labrada"},
-  matias:{name:"RECICLADO",hint:"Residuo clasificado"}, dario:{name:"VIAJE DE VUELTA",hint:"Próxima parada: casa"}
-};
 const VICTORY_QUOTES = {
   angel:"¡Carga entregada!", primitivo:"Pesás menos que un pallet.", peluche:"Esto ya fraguó.",
   tren:"¿Quién cortó la luz?", linares:"Todo conectado, jefe.", gabriel:"Terminado antes de fecha.",
@@ -536,7 +529,7 @@ let cpu = null;
 let fighters = [];
 let projectiles = [];
 let workCinematic = null;
-let finisher = null;         // {owner,target,phase:"wait"|"act"|"done",age,fatal}
+let finisher = null;         // {owner,target,phase:"wait"|"act"|"done",age,fatal} and the scene's own data
 // Cosmetic corner cameo: its own clock never locks fighters or changes combat stats.
 const CORNER_CAMEO={duration:1.45,enter:.12,exit:.16,voiceAt:.10,cooldown:14,uppercutChance:.40,finisherChance:.25,kickChance:.15,punchChance:.08,maxMisses:6};
 let cornerCameo=null,cornerCameoCooldown=0,cornerCameoHits=0,cornerCameoShown=false;
@@ -1219,7 +1212,7 @@ function update(dt) {
     updateParticles(dt);
     updateAfterimages(dt);
     updateEffects(dt);
-    if (finisher?.fatal) fatality.settle(dt);
+    if (finisher) fatality.settle(dt);
     screenShake = Math.max(0, screenShake - dt * 32);
     // The decisive blow plays in slow motion in the 3D arena.
     const bodyTime = edition && koVoice && resultElapsed < .8 && !finisher ? dt * .34 : dt;
@@ -6562,16 +6555,7 @@ function performFinisher(fatal=false) {
   // Nothing answers until the options are on screen: whoever was mashing a
   // power would waste the moment. A fatality asked for a little early waits.
   if(finisher.age<fatality.OPEN){if(fatal&&finisher.age>fatality.SLAM)finisher.queued=true;return false;}
-  if(fatal){fatality.start(finisher);return true;}
-  const {owner:o,target:t}=finisher;
-  finisher.phase="act";finisher.age=0;ui.announcement.classList.remove("show");
-  const dir=o.facing;t.x=Math.max(FIGHTER_LEFT+70,Math.min(FIGHTER_RIGHT-70,t.x));
-  // Leave room for the scene without crossing the arena limits.
-  if(Math.abs(t.x-o.x)<170)o.x=Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,t.x-dir*170));
-  finisher.x=t.x;finisher.dir=dir;
-  const sound={angel:"hookSuper",primitivo:"containerSuper",peluche:"concreteSuper",dario:"personnelBus"}[o.kind];
-  if(sound&&COMBAT_AUDIO[sound])startCombatSound(sound);else sfx("special");
-  return true;
+  fatality.start(finisher,fatal);return true;
 }
 function updateFinisher(dt) {
   const s=finisher,{owner:o,target:t}=s;
@@ -6594,15 +6578,7 @@ function updateFinisher(dt) {
     if(s.queued&&s.age>=fatality.OPEN)performFinisher(true);
     else if(s.age>=s.cpuAt&&t.grounded)performFinisher(Math.random()<.5);
     else if(s.age>=fatality.WAIT){s.phase="skip";}
-  }else if(s.fatal)fatality.update(s,dt);
-  else if(s.phase==="act"){
-    const kind=o.kind,once=(at,fn)=>{if(s.age>=at&&s.age-dt<at)fn();};
-    once({primitivo:.62,dario:.58}[kind]||.70,()=>{screenShake=16;dustBurst(s.x,FLOOR,26);burst(s.x,FLOOR-90,powerColor(kind),30);sfx("slam");addScar(s.x);});
-    if(["tren","linares"].includes(kind)&&s.age<1.5&&Math.random()<dt*20)burst(s.x,FLOOR-110,"#9eeaff",4);
-    if(kind==="fernando"&&s.age<1.5&&Math.random()<dt*34)smokeBurst(s.x+(Math.random()-.5)*70,FLOOR-20-Math.random()*150,2);
-    once(1.5,()=>sfx("win"));
-    if(s.age>=2.5)s.phase="done";
-  }
+  }else if(s.phase==="act")fatality.update(s,dt);
   updateParticles(dt);updateAfterimages(dt);updateEffects(dt);updateCamera(dt);advanceCombatSounds(dt);
   screenShake=Math.max(0,screenShake-dt*32);
   fighters.forEach(f=>updateAnimation(f,dt));
@@ -6612,120 +6588,41 @@ function updateFinisher(dt) {
     if(s.phase==="skip")finisher=null;
   }
 }
-// Where the beaten rival is during the scene. Only position, shade and visibility change.
+// Beaten and dizzy while the options are open; the scene itself draws the rival.
 function finisherTarget(frame) {
-  const s=finisher,k=s.owner.kind,t=s.phase==="done"?9:s.age,d=s.dir;
-  const out={alpha:1,shade:null};
-  if(s.fatal){out.alpha=0;return out;}
-  if(s.phase==="wait"){frame.motion.rotation=Math.sin(stageTime*3.4)*.11;frame.x+=Math.sin(stageTime*3.4)*7;return out;}
-  if(k==="angel")frame.y-=t<.7?0:760*Math.pow(t-.7,2);
-  if(k==="primitivo"&&t>.6)out.alpha=0;
-  if(k==="peluche"&&t>.55){frame.concrete=true;frame.y-=26;}
-  if(k==="tren"){if(t<1.3)frame.x+=Math.sin(t*90)*4;else{out.shade="#05070d";frame.motion.rotation=d*Math.PI/2*smoothstep((t-1.5)/.4);frame.motion.dy=-36*smoothstep((t-1.5)/.4);}}
-  if(k==="linares"){if(t<1.5)frame.x+=Math.sin(t*80)*4;out.shade=Math.sin(t*40)>.3&&t<1.5?"#c8f4ff":null;}
-  if(k==="gabriel"&&t>.7){frame.x+=d*1500*Math.pow(t-.7,2);frame.motion.rotation=d*(t-.7)*7;}
-  if(k==="fernando"&&t>.9)out.shade="#3a3836";
-  if(k==="german"&&t>1.1){frame.x+=d*620*Math.pow(t-1.1,2)*2;}
-  if(k==="matias"&&t>.7){const q=smoothstep((t-.7)/.5);frame.y-=120*Math.sin(q*Math.PI)+20*q;frame.motion.scaleX*=1-.72*q;frame.motion.scaleY*=1-.72*q;frame.motion.rotation=d*q*6;if(q>=1)out.alpha=0;}
-  if(k==="dario"&&t>.62)out.alpha=0;
-  return out;
+  if(finisher.phase!=="wait")return {alpha:0,shade:null};
+  frame.motion.rotation=Math.sin(stageTime*3.4)*.11;frame.x+=Math.sin(stageTime*3.4)*7;
+  return {alpha:1,shade:null};
 }
 function drawFinisher(front) {
-  const s=finisher;if(!s)return;
-  if(front)fatality.drawFront(s);else fatality.drawBack(s);
-  if(s.fatal||!["act","done"].includes(s.phase))return;
-  const k=s.owner.kind,t=s.phase==="done"?2.5+Math.min(4,resultElapsed):s.age,x=s.x,d=s.dir,settled=Math.min(1,t/.6);
-  ctx.save();ctx.textAlign="center";
-  if(!front){
-    if(k==="peluche"&&t>.5){ctx.fillStyle="#7d817c";ctx.fillRect(x-62,FLOOR-26,124,30);ctx.fillStyle="#a4a9a3";ctx.fillRect(x-68,FLOOR-30,136,8);}
-    if(k==="linares"){edition.prop("transformer",x+d*125,FLOOR+2-(1-smoothstep(settled))*360,150);if(t>.6)for(let i=0;i<4;i++){const a=t<1.6?1:0;if(a)drawElectricArc(x+d*90,FLOOR-130+i*12,x,FLOOR-150+i*30,t+i,2.4,i);}}
-    ctx.restore();return;
-  }
-  if(k==="angel"){
-    const y=t<.7?lerp(-60,FLOOR-stats[s.target.kind].height*FIGHTER_SCALE+30,smoothstep(t/.6)):FLOOR-stats[s.target.kind].height*FIGHTER_SCALE+30-760*Math.pow(t-.7,2);
-    if(y>-300){ctx.strokeStyle="#2a3440";ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x,-400);ctx.lineTo(x,y-60);ctx.stroke();ctx.strokeStyle="#dce8f3";ctx.lineWidth=2;ctx.stroke();edition.prop("hook",x,y,62);}
-  }
-  if(k==="primitivo"){
-    const y=t<.62?lerp(-260,FLOOR+4,(t/.62)**2):FLOOR+4-(t<1.4?Math.abs(Math.sin(t*24))*3:0);
-    edition.prop("container",x,y,268,t>.8&&t<1.4?Math.sin(t*50)*.012:0,d);
-    if(t>1.3){ctx.save();ctx.translate(x,FLOOR-70);ctx.rotate(-.12);ctx.fillStyle="#fff4e0";ctx.fillRect(-52,-20,104,40);ctx.strokeStyle="#d22828";ctx.lineWidth=4;ctx.strokeRect(-49,-17,98,34);ctx.fillStyle="#d22828";ctx.font="900 21px Arial, sans-serif";ctx.textBaseline="middle";ctx.fillText("FRÁGIL",0,1);ctx.restore();}
-  }
-  if(k==="peluche"){
-    if(t<1.2)edition.prop("concreteHose",x-60,190-(1-Math.min(1,t/.35))*280+(t>.9?(t-.9)*900:0),190);
-    if(t>.25&&t<1){ctx.strokeStyle="#aab0ab";ctx.lineWidth=20;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(x-4,170);ctx.quadraticCurveTo(x+10,220,x,FLOOR-130);ctx.stroke();}
-    if(t>1.2){ctx.fillStyle="#d9b64a";ctx.fillRect(x-50,FLOOR-19,100,16);ctx.fillStyle="#3b2a08";ctx.font="900 10px Arial, sans-serif";ctx.textBaseline="middle";ctx.fillText("OBRA TERMINADA",x,FLOOR-10);}
-  }
-  if(k==="tren"){
-    if(t<1.3)for(let i=0;i<4;i++)drawElectricArc(s.owner.x+d*40,FLOOR-130,x+Math.sin(i*9+t*30)*24,FLOOR-170+i*42,t+i,2.6,i);
-    ctx.save();ctx.translate(x+d*95,FLOOR-190);ctx.fillStyle="#26313d";ctx.fillRect(-26,-38,52,76);ctx.strokeStyle="#aebdca";ctx.lineWidth=3;ctx.strokeRect(-26,-38,52,76);
-    const off=t>1.3;ctx.fillStyle=off?"#d3202a":"#38d66b";ctx.fillRect(-11,off?2:-24,22,22);ctx.fillStyle="#fff";ctx.font="900 11px Arial, sans-serif";ctx.fillText(off?"OFF":"ON",0,35);ctx.restore();
-  }
-  if(k==="linares"&&t>.7){
-    const y=FLOOR-stats[s.target.kind].height*FIGHTER_SCALE-34,on=t>1.5||Math.sin(t*50)>0;
-    if(on)edition.glow(x,y,46,46,"#ffd94a");ctx.fillStyle=on?"#fff3ad":"#7d8794";ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.fill();ctx.fillStyle="#8a939c";ctx.fillRect(x-6,y+11,12,10);
-  }
-  if(k==="gabriel"){
-    const q=Math.max(0,Math.min(1,(t-.2)/.5)),bx=lerp(x-d*620,x-d*40,q)+(t>.7?d*1500*Math.pow(t-.7,2):0);
-    for(let i=0;i<3;i++)edition.block(bx-d*(i*60)-95,FLOOR-150+i*52,190,34,["#42caff","#ffb13d","#ff3263"][i],t*4+i);
-  }
-  if(k==="fernando"){
-    if(t<1.5)for(let i=0;i<5;i++)edition.flame(x-46+i*23,FLOOR,60+30*Math.sin(t*9+i),30,t,i);
-    if(t>1.6)for(let i=0;i<4;i++){const q=(t*.5+i*.25)%1;edition.glow(x+Math.sin(i*3+t)*14,FLOOR-stats[s.target.kind].height*FIGHTER_SCALE-60*q,16+16*q,14+14*q,"rgba(150,150,150,.35)");}
-  }
-  if(k==="german"){
-    const q=smoothstep((t-.2)/.4);ctx.save();ctx.translate(x-d*6,lerp(-160,FLOOR-190,q));ctx.rotate(-.06);
-    ctx.fillStyle="#fffdf2";ctx.fillRect(-54,-46,108,86);ctx.fillStyle="#22303f";ctx.font="900 13px Arial, sans-serif";ctx.fillText("ACTA N.º 1",0,-28);ctx.fillStyle="#9fabb6";for(let i=0;i<4;i++)ctx.fillRect(-42,-18+i*11,84-i%2*20,4);
-    if(t>.7){ctx.rotate(-.2);ctx.strokeStyle="#d3202a";ctx.lineWidth=4;ctx.strokeRect(-52,-14,104,28);ctx.fillStyle="#d3202a";ctx.font="900 16px Arial, sans-serif";ctx.fillText("EXPULSADO",0,6);}
-    ctx.restore();edition.prop("cone",x-d*66,FLOOR+3,42);edition.prop("cone",x+d*72,FLOOR+3,42);
-  }
-  if(k==="matias"){
-    const bx=x+d*4,open=t<1.2?-1.2:-1.2*(1-smoothstep((t-1.2)/.2));
-    ctx.fillStyle="#1d7c3c";ctx.beginPath();ctx.moveTo(bx-46,FLOOR-88);ctx.lineTo(bx+46,FLOOR-88);ctx.lineTo(bx+37,FLOOR+2);ctx.lineTo(bx-37,FLOOR+2);ctx.fill();
-    ctx.fillStyle="#2ba552";ctx.fillRect(bx-50,FLOOR-94,100,10);ctx.save();ctx.translate(bx-d*48,FLOOR-94);ctx.rotate(open*d*-1);ctx.fillStyle="#176b32";ctx.fillRect(d>0?0:-98,-9,98,9);ctx.restore();
-    ctx.fillStyle="#fff";ctx.font="900 40px Arial, sans-serif";ctx.textBaseline="middle";ctx.fillText("♻",bx,FLOOR-42);
-    for(let i=0;i<3;i++)edition.prop("lizard",x-d*(120-i*26)+Math.sin(t*3+i)*8,FLOOR-6-i*3,56,0,d,1,.5);
-  }
-  if(k==="dario"){
-    const bx=t<.62?lerp(x-d*760,x-d*10,t/.62):t<1.25?x-d*10:x-d*10+d*900*(t-1.25)**2;
-    if(Math.abs(bx-x)<1500)edition.prop("personnelBus",bx,FLOOR+4+Math.sin(t*46)*1.5,380,0,d);
-  }
-  ctx.restore();
+  if(finisher){if(front)fatality.drawFront(finisher);else fatality.drawBack(finisher);}
 }
 function drawFinisherTitle() {
-  const s=finisher;if(!s)return;
-  fatality.drawOverlay(s);if(s.fatal)return;
-  ctx.save();ctx.textAlign="center";ctx.lineJoin="round";ctx.strokeStyle="#0a0d18";
-  if(["act","done"].includes(s.phase)){
-    const t=s.phase==="done"?9:s.age,q=smoothstep((t-1.35)/.2);
-    if(q>0&&!(s.phase==="done"&&resultElapsed>1.3)){
-      const f=FINISHERS[s.owner.kind];ctx.translate(480,128);ctx.scale(2-q,2-q);ctx.globalAlpha=q;
-      ctx.font='400 62px "KP Display", Impact, sans-serif';ctx.lineWidth=11;ctx.fillStyle="#ffcf33";ctx.strokeText(f.name,0,0);ctx.fillText(f.name,0,0);
-      ctx.font='400 23px "KP Display", Impact, sans-serif';ctx.lineWidth=6;ctx.fillStyle="#fff";ctx.strokeText(f.hint.toUpperCase(),0,36);ctx.fillText(f.hint.toUpperCase(),0,36);
-    }
-  }
-  ctx.restore();
+  if(finisher)fatality.drawOverlay(finisher);
 }
 
 // Camera, versus card and victory --------------------------------------------
 function updateArcadeCamera(dt) {
-  let zoom=1,center=VIEW_WIDTH/2;
+  let zoom=1,center=VIEW_WIDTH/2,lift=0;
+  const shot=finisher?fatality.camera(finisher):null;
   if(edition&&workCinematic)({zoom,center}=superShow.camera(workCinematic));
   if(player&&cpu&&!workCinematic&&["playing","roundOver","finished"].includes(state)){
     const left=Math.min(player.x,cpu.x),right=Math.max(player.x,cpu.x);
     const tall=Math.max(...fighters.map(f=>FLOOR-f.y+stats[f.kind].height*FIGHTER_SCALE));
     zoom=Math.max(1,Math.min(1.42,VIEW_WIDTH/(right-left+430),385/(tall+42)));
     if(grapple&&!grapple.bear)zoom=Math.min(zoom,1.16);
-    if(finisher&&finisher.phase!=="wait")zoom=Math.min(zoom,finisher.fatal?1.04:1.12);
     if(projectiles.some(p=>p.owner&&["beam","forklift","personnelBus"].includes(p.style)))zoom=Math.min(zoom,1.2);
     center=(left+right)/2-cameraX;
+    if(shot){zoom=Math.max(1,shot.zoom);center=shot.x-cameraX;lift=shot.lift||0;}
   }
-  const speed=workCinematic?14:zoom<camZoom?7:3.2,follow=1-Math.exp(-speed*dt);
+  camLift+=(lift-camLift)*(1-Math.exp(-9*dt));
+  const speed=workCinematic?14:shot?11:zoom<camZoom?7:3.2,follow=1-Math.exp(-speed*dt);
   camZoom+=(zoom-camZoom)*follow;camX+=(center-camX)*(1-Math.exp(-6*dt));
   if(camZoom<1.002)camZoom=1;
 }
 function applyArcadeCamera() {
   if(camZoom<=1)return;
-  const z=camZoom,x=Math.max(VIEW_WIDTH*(1-z),Math.min(0,VIEW_WIDTH/2-camX*z)),y=Math.max(VIEW_HEIGHT*(1-z),Math.min(0,FLOOR+(z-1)*92-FLOOR*z));
+  const z=camZoom,x=Math.max(VIEW_WIDTH*(1-z),Math.min(0,VIEW_WIDTH/2-camX*z)),y=Math.max(VIEW_HEIGHT*(1-z),Math.min(0,FLOOR+(z-1)*92-FLOOR*z+camLift*z));
   ctx.translate(x,y);ctx.scale(z,z);
 }
 function drawFloorScars() {

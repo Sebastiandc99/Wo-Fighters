@@ -102,8 +102,9 @@ test("the deciding K.O. opens a finisher; each one ends the match cleanly",()=>{
     assert.equal(g.run("finisher.phase"),"wait",kind);assert.equal(g.run("state"),"playing");
     g.run('performAction("punch")');assert.equal(g.run("finisher.phase"),"wait");
     g.run('performAction("special")');assert.equal(g.run("finisher.phase"),"act",kind);
-    for(let i=0;i<30;i++){g.tick(.1);assert.doesNotThrow(()=>g.run("draw()"),kind);}
+    for(let i=0;i<110&&g.run("state")==="playing";i++){g.tick(.1);assert.doesNotThrow(()=>g.run("draw()"),kind);}
     assert.equal(g.run("state"),"finished",kind);assert.equal(g.run("match.winner"),0);
+    g.tick(.5);g.run("draw()");
     g.run('startGame("angel","tren")');assert.equal(g.run("finisher"),null);
   }
 });
@@ -202,10 +203,20 @@ test("down plus power at the finishing stage plays every fatality to a clean end
     g.run(`fatality.setBlood(${blood});match.playerWins=1;cpu.health=1;attack(player,"punch")`);g.tick(3);
     g.run('held.down=true;performAction("special");held.down=false');
     assert.equal(g.run("finisher.fatal"),true,kind);assert.equal(g.run("finisher.phase"),"act");
-    for(let i=0;i<80&&g.run("state")==="playing";i++){g.tick(.1);assert.doesNotThrow(()=>g.run("draw()"),kind);}
+    for(let i=0;i<110&&g.run("state")==="playing";i++){g.tick(.1);assert.doesNotThrow(()=>g.run("draw()"),kind);}
     assert.equal(g.run("state"),"finished",kind);assert.equal(g.run("match.winner"),0);assert.equal(g.run("match.playerWins"),2);
     g.tick(.5);g.run("draw()");
     g.run('startGame("angel","tren")');assert.equal(g.run("finisher"),null);
+  }
+});
+test("every sound of both finishers exists and is loaded before the fight",()=>{
+  for(const kind of KINDS)for(const fatal of [true,false]){
+    const g=arena(kind,kind==="tren"?"angel":"tren",400,470);
+    g.run('var heard=new Set(),ready=new Set();const load=loadCombatAudio;loadCombatAudio=n=>{ready.add(n);return load(n);};const play=startCombatSound;startCombatSound=(n,...a)=>{heard.add(n);return play(n,...a);};match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(3);
+    g.run(`held.down=${fatal};performAction("special");held.down=false`);
+    for(let i=0;i<110&&g.run("state")==="playing";i++)g.tick(.1);
+    const missing=g.run(`[...heard].filter(n=>!COMBAT_AUDIO[n]||![...fatality.cues("${kind}"),"punchHit","kickHit","uppercutHit","bodyFall","meleeSwing"].includes(n))`);
+    assert.deepEqual([...missing],[],kind+(fatal?" fatality":" finisher"));
   }
 });
 test("the finishing stage freezes, goes dark and only then takes orders",()=>{
@@ -221,7 +232,7 @@ test("the finishing stage freezes, goes dark and only then takes orders",()=>{
   assert.equal(early.run("finisher.phase"),"wait");early.tick(1);assert.equal(early.run("finisher.fatal"),true);
 });
 test("letting go of down just before the power still counts as the fatality; much earlier does not",()=>{
-  for(const [wait,fatal] of [[.2,true],[1,undefined]]){
+  for(const [wait,fatal] of [[.2,true],[1,false]]){
     const g=arena("angel","tren",400,470);g.run('match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(3);
     g.key("KeyS");g.tick(.1);g.key("KeyS","keyup");g.tick(wait);g.run('performAction("special")');assert.equal(g.run("finisher.fatal"),fatal);
   }
