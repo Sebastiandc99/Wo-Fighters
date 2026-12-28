@@ -9,3 +9,5 @@ Los reintentos usan el mismo identificador con `resolution=ignore-duplicates` pa
 Verificación: inserción de los ocho personajes con el rol `anon`, revertida al terminar; lectura y permisos públicos comprobados. Recuperado el resultado real visible en la captura: Seba, J. Linares, 171.817 puntos, torneo individual. Pruebas del formulario, reintentos, los ocho personajes y paginación completa.
 
 08/10/2026: Germán ya estaba habilitado en la restricción y la política de la base. Se verificó una inserción con el rol `anon` y rollback, sin dejar un puntaje de prueba. Se sincroniza el SQL del repositorio.
+
+28/12/2026: `.github/workflows/ranking-activo.yml` lee el ranking tres veces por día para que Supabase no pause el proyecto gratuito por falta de uso. Solo lee; no agrega puntajes. Si una ejecución falla, GitHub avisa por correo, y es señal de que el servidor no responde.

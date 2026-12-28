@@ -1,0 +1,43 @@
+name: Mantener activo el ranking
+
+# Supabase pausa los proyectos gratuitos con poca actividad en 7 días y pide
+# "unas pocas consultas a la base por día". Esto solo lee el ranking público.
+on:
+  schedule:
+    - cron: '17 5,13,21 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/ranking-activo.yml]
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  consultar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Descargar la configuración del juego
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: game.js
+          sparse-checkout-cone-mode: false
+      - name: Leer el ranking
+        run: |
+          valor() { sed -n "s/^const $1 = \"\(.*\)\";.*/\1/p" game.js; }
+          api=$(valor RANKING_API); clave=$(valor RANKING_PUBLIC_KEY)
+          test -n "$api" && test -n "$clave"
+          for desde in 0 101 202; do
+            curl -sS --fail --max-time 60 --retry 5 --retry-delay 30 --retry-all-errors \
+              -H "apikey: $clave" "$api?select=id,score&order=score.desc&limit=101&offset=$desde" -o pagina.json
+            jq -e 'type == "array"' pagina.json > /dev/null
+            echo "Desde $desde: $(jq length pagina.json) puntajes"
+          done
+      # GitHub apaga las tareas programadas tras 60 días sin cambios en el repositorio.
+      - name: Renovar esta tarea programada
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/ranking-activo.yml/enable"
