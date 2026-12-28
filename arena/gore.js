@@ -119,6 +119,7 @@ const gore = (() => {
   function drawPieces(){pieces.forEach(drawPiece);}
   // A figure is one cut-out drawn in thin slices along its spine, so it can bend,
   // whip and trail. `pivot` is the height (0 feet, 1 head) that stays on x,y;
+  // `raw` shows the flesh at a cut: at both ends, or only at 'from' or 'to'.
   // `bend` turns the slices progressively away from it and `wave` ripples them.
   const skins=new Map();
   // Materials a body can turn into, painted over its own picture.
@@ -153,7 +154,7 @@ const gore = (() => {
     const slice=(low,high,top,over)=>{const a=Math.max(0,(1-high)*H-over),b=Math.min(H,(1-low)*H+over);if(b<=a)return;const wide=girth?girth((low+high)/2):1;ctx.drawImage(c.canvas,0,a*c.k,c.canvas.width,(b-a)*c.k,c.o*wide,top-((1-high)*H-a),c.w*wide,b-a);};
     const paint=()=>{
       if(!bend&&!wave&&!girth){slice(from,to,-(to-p)*H,0);ends.push([0,-(from-p)*H,0],[0,-(to-p)*H,0]);return;}
-      const lean=u=>facing*(bend*(u-p)+wave*Math.sin((u-p)*6+phase)),total=girth?mobileRendering?34:70:mobileRendering?9:14;
+      const lean=u=>facing*(bend*(u-p)+wave*Math.sin((u-p)*6+phase)),total=girth?(mobileRendering?34:70)*(sy>1.2?2:1):mobileRendering?9:14;
       for(const way of [-1,1]){
         const limit=way>0?to:from,n=Math.max(1,Math.round(Math.abs(limit-p)*total));if(Math.abs(limit-p)<.004){ends.push([0,0,0]);continue;}
         const du=(limit-p)/n;let px=0,py=0,a=0;
@@ -166,7 +167,7 @@ const gore = (() => {
       }
     };
     ctx.save();ctx.translate(x,y);ctx.rotate(turn);ctx.scale(facing*sx,sy);if(!centre)ctx.translate(0,(pivot-p)*H);ctx.globalAlpha*=alpha;ctx.imageSmoothingEnabled=true;paint();
-    if(blood&&raw)[from,to].forEach((cut,i)=>{if(cut<=0||cut>=1)return;const [ex,ey,a]=ends[i];const [bx,bw]=girthAt(c,cut);ctx.save();ctx.translate(ex,ey);ctx.rotate(a);ctx.translate(bx,0);ctx.fillStyle='#5a0006';ctx.beginPath();ctx.ellipse(0,0,bw,H*.030,0,0,6.29);ctx.fill();ctx.fillStyle='#9c0a12';ctx.beginPath();ctx.ellipse(0,-1,bw*.82,H*.021,0,0,6.29);ctx.fill();ctx.fillStyle='#ecdcc4';ctx.beginPath();ctx.ellipse(0,-1,H*.028,H*.012,0,0,6.29);ctx.fill();ctx.restore();});
+    if(blood&&raw)[from,to].forEach((cut,i)=>{if(cut<=0||cut>=1||raw===(i?'from':'to'))return;const [ex,ey,a]=ends[i];const [bx,bw]=girthAt(c,cut);ctx.save();ctx.translate(ex,ey);ctx.rotate(a);ctx.translate(bx,0);ctx.fillStyle='#5a0006';ctx.beginPath();ctx.ellipse(0,0,bw,H*.030,0,0,6.29);ctx.fill();ctx.fillStyle='#9c0a12';ctx.beginPath();ctx.ellipse(0,-1,bw*.82,H*.021,0,0,6.29);ctx.fill();ctx.fillStyle='#ecdcc4';ctx.beginPath();ctx.ellipse(0,-1,H*.028,H*.012,0,0,6.29);ctx.fill();ctx.restore();});
     ctx.restore();
   }
   const body=(s,x,y,o)=>figure(s.target.kind,s.target.facing,x,y,o);
