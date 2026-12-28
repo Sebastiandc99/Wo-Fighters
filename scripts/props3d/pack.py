@@ -12,8 +12,8 @@ SIZE={'ball':250,'paddle':420,'beam':600,'groundrod':340,'slick':900,'pour':240,
     'bone':120,'skull':130,'jaw':84,'ribs':200,'pelvis':130,**{f'meat{i}':70 for i in range(3)},'boot':100,'panel':330,'plinth':330,'cigarette':480,'ashtray':340,'lighter':130,'bin':230,'lid':200,
     'bale':200,'board':270,'clamp':150,'bulb':130,'chute':320,'acta':230,'tag':200,'block':330,
     'forklift':330,'forks':140,'bigbag':190,'truck':240,'truckload':150,'pickup':320,'digtracks':146,'dighouse':138,'digboom':226,'digstick':130,'digbucket':66,'fan':72,**{f'vent{i}':64 for i in range(4)},'milltower':230,'millblades':250,'condor':140,
-    **{f'walk{i}':84 for i in range(6)},'welder':62,'barrier':330,'cone':130,'signal0':92,'signal1':84,'jib':420,'hook':70,'mast':420,'reel':210,'spool':170,'cage':110,'tumble':96,**{f'wade{i}':104 for i in range(4)},**{f'fly{i}':124 for i in range(4)}}
-KEEP={'pour','jib'}|{n for n in SIZE if n.startswith(('suitcase','walk','vent','wade','fly','signal'))}  # not trimmed: tiles, objects that turn and figures that move
+    **{f'walk{i}':84 for i in range(6)},'welder':62,'barrier':330,'cone':130,'signal0':92,'signal1':84,'jib':420,'hook':70,'mast':480,'winch':280,'mince':280,**{f'wheel{i}':280 for i in range(6)},'parcel0':480,'parcel1':480,'human0':480,'human1':480,'ember':90,'spool':170,'cage':110,'tumble':96,**{f'wade{i}':104 for i in range(4)},**{f'fly{i}':124 for i in range(4)}}
+KEEP={'pour','jib','winch','mince'}|{n for n in SIZE if n.startswith(('suitcase','walk','vent','wade','fly','signal','wheel'))}  # not trimmed: tiles, objects that turn and figures that move
 def webbing():
     """Yellow polyester sling: diagonal weave, sewn borders, dirt."""
     w,h=64,128;y,x=np.mgrid[0:h,0:w];u=x/(w-1)*2-1
@@ -23,10 +23,18 @@ def webbing():
     for c in (-.60,.60):
         seam=(np.abs(u-c)<.04)&((y//5)%2==0);rgb[seam]=rgb[seam]*.35+np.array([70,44,10])*.65
     return Image.fromarray(np.dstack([np.clip(rgb,0,255),np.full((h,w),255)]).astype('uint8'),'RGBA')
-tiles={'strap':webbing()}
+def strand():
+    """Bare overhead conductor: aluminium wires laid in a spiral, dull and a little dirty."""
+    w,h=32,96;y,x=np.mgrid[0:h,0:w].astype(float);u=np.clip((x+.5)/w*2-1,-.999,.999);a=np.arcsin(u)
+    lay=(y/h*6-a/np.pi*2.2)%1;across=lay*2-1;wire=np.sqrt(1-across**2*.96) # six wires in each repeat
+    round_=.30+.70*np.clip(np.cos(a-.55),0,1);glint=np.exp(-((a-.45)/.34)**2)*np.exp(-((across+.15)/.34)**2);n=np.random.default_rng(5).random((h,w))
+    shade=round_*(.50+.50*wire)*(.88+.12*n);rgb=np.stack([shade*138+glint*62,shade*138+glint*62,shade*140+glint*60],2)
+    alpha=np.clip((1-np.abs(u))*w/2*1.1,0,1)*255
+    return Image.fromarray(np.dstack([np.clip(rgb,0,255),alpha]).astype('uint8'),'RGBA')
+tiles={'strap':webbing(),'strand':strand()}
 if ADD:
     old=Image.open(ROOT/'props-v1.webp').convert('RGBA');text=(ROOT/'props.js').read_text()
-    tiles={n:old.crop((x,y,x+w,y+h)) for n,(x,y,w,h) in json.loads(text.split('const frames=')[1].split(';')[0]).items()}
+    tiles={n:old.crop((x,y,x+w,y+h)) for n,(x,y,w,h) in json.loads(text.split('const frames=')[1].split(';')[0]).items() if n in SIZE or n=='strap'};tiles['strand']=strand()
 for name,size in SIZE.items():
     f=SRC/f'{name}.png'
     if not f.exists():

@@ -156,13 +156,22 @@ const fatalScenes = (() => {
   // Linares --------------------------------------------------------------------
   // The rival becomes the power line itself: strung between two masts, tightened
   // notch by notch, wired up, and reeled in once he gives way at the belt.
-  const CABLE=[[10,'#1c1408'],[7.5,'#e4a51c'],[2.4,'#ffe58a']],SPAN=225,LINE=220,WIND=37,WAIST=.46,NECK=.76,TIED=15;
+  const SPAN=225,LINE=220,WIND=37,WAIST=.46,NECK=.76,TIED=15;
   const POSTS=[.38,.56],YANK=.98,NOTCH=[1.46,1.96,2.46],LIVE=2.72,PART=3.42,CAUGHT=PART+.20,TURNS=[3.80,4.04,4.28,4.52],LACES=4.72,HANG=5.20;
   const taut=t=>track(t,[NOTCH[0],1],[NOTCH[0]+.10,1.34,'back'],[NOTCH[1],1.36],[NOTCH[1]+.10,1.68,'back'],[NOTCH[2],1.70],[NOTCH[2]+.10,2.0,'back'],[LIVE,2.02],[PART,2.22,'in']);
   const thin=k=>{const loss=1-k**-.62;return u=>1-loss*ease(u,.10,.14)*(1-ease(u,.58,NECK-.58))-(k-1)*.22*Math.exp(-(((u-WAIST)/.09)**2));};
   const post=(s,i)=>s.x+s.dir*(i?SPAN:-SPAN),hub=()=>FLOOR-LINE+WIND,wire=()=>FLOOR-289;
   const wound=t=>track(t,[YANK,0],[YANK+.26,2.4,'out'],[NOTCH[0],2.4],[NOTCH[0]+.10,3.1],[NOTCH[1],3.1],[NOTCH[1]+.10,3.8],[NOTCH[2],3.8],[NOTCH[2]+.10,4.5],[PART,4.7],[CAUGHT,8.5,'line'],[TURNS[3],8.5+TAU*3.4,'line'],[TURNS[3]+.5,8.5+TAU*3.8,'out']);
-  function cord(points,layers=CABLE){ctx.lineCap='round';ctx.lineJoin='round';for(const [w,c] of layers){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(...points[0]);if(points.length>2)ctx.quadraticCurveTo(...points[1],...points[2]);else ctx.lineTo(...points[1]);ctx.stroke();}}
+  // Bare conductor, wire by wire, along any path; `rest` is the soft shadow it leaves on what it presses.
+  function line(points,width=6.5,rest=0){
+    if(points[0][0]>points[points.length-1][0])points=[...points].reverse(); // the light always falls on its upper side
+    if(rest){ctx.save();ctx.lineCap=ctx.lineJoin='round';for(const [w,a] of [[width+5,.20],[width+2.4,.34]]){ctx.strokeStyle=`rgba(12,6,3,${a*rest})`;ctx.lineWidth=w;ctx.beginPath();points.forEach(([x,y])=>ctx.lineTo(x+1,y+1.4));ctx.stroke();}ctx.restore();}
+    let run=0;for(let i=1;i<points.length;i++){const [a,b]=points[i-1],[c,d]=points[i];workshop.run('strand',a,b,c,d,width,-run);run+=Math.hypot(c-a,d-b);}
+  }
+  function cord([a,m,b],width){const n=mobileRendering?7:11,p=[];for(let i=0;i<=n;i++){const u=i/n,v=1-u;p.push([v*v*a[0]+2*v*u*m[0]+u*u*b[0],v*v*a[1]+2*v*u*m[1]+u*u*b[1]]);}line(p,width);}
+  const loop=(x,y,rx,ry,from,to,tilt=0)=>{const p=[];for(let i=0;i<=8;i++){const a=lerp(from,to,i/8),u=Math.cos(a)*rx,v=Math.sin(a)*ry;p.push([x+u*Math.cos(tilt)-v*Math.sin(tilt),y+u*Math.sin(tilt)+v*Math.cos(tilt)]);}return p;};
+  // Turns around somebody who is standing: each one closes in front of him.
+  function winds(x,y,H,n,from,to,width){for(let i=0;i<Math.ceil(n);i++){const part=Math.min(1,n-i);line(loop(x,y-H*lerp(from,to,i/Math.max(1,Math.ceil(n)-1)),H*width,H*.040,Math.PI-.1,Math.PI-.1-(Math.PI-.2)*part,-.10+.05*Math.sin(i*3)),6,1);}}
   // Belly up along the line, feet towards the owner; the head keeps its shape.
   function strung(s,x,y,k,{from=0,to=1,pivot=WAIST,raw=false,...look}={}){
     look={pose:TIED,...look};const at=u=>x+s.dir*s.H*((Math.min(u,NECK)-Math.min(pivot,NECK))*k+Math.max(0,u-NECK)-Math.max(0,pivot-NECK)),turn=s.dir*Math.PI/2;
@@ -171,21 +180,25 @@ const fatalScenes = (() => {
     return at;
   }
   function lashes(s,at,y,k,list){ // turns of cable around a body that lies along the line
-    const g=thin(k);for(const u of list){const [bx,bw]=outline(s.target,TIED,u),w=Math.min(17,bw*g(u)+4);for(const [lw,c] of CABLE){ctx.strokeStyle=c;ctx.lineCap='round';ctx.lineWidth=lw*.8;ctx.beginPath();ctx.ellipse(at(u),y+s.dir*bx*g(u),5,w,0,-1.7,1.7);ctx.stroke();}}
+    const g=thin(k);for(const u of list){const [bx,bw]=outline(s.target,TIED,u),w=Math.min(17,bw*g(u)+3);line(loop(at(u),y+s.dir*bx*g(u),5,w,-1.7,1.7),6,1);}
   }
-  // One reel: the cable already on it, half of the rival when his turn comes, and the wheel.
-  function wheel(s,i,t){
-    const x=post(s,i),way=i?s.dir:-s.dir,turn=way*wound(t),drop=(1-ease(t,POSTS[i]-.14,.14))*-640+spring(s,'post'+i)*.4,y=hub()+drop;if(t<POSTS[i]-.14)return;
-    ctx.save();ctx.translate(x,y);ctx.fillStyle='#17110d';ctx.beginPath();ctx.arc(0,0,52,0,TAU);ctx.fill();
-    for(let r=17;r<38;r+=5)for(const [w,c] of [[5.4,'#1c1408'],[4.2,'#8a5f10'],[1.3,'#c9982f']]){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.stroke();}
-    if(t>=CAUGHT){
-      const half=i?1-WAIST:WAIST,q=clamp((wound(t)-8.5)*WIND/s.H/half),flat=track(t,[TURNS[0],1],[TURNS[0]+.06,.78],[TURNS[1],.78],[TURNS[1]+.06,.6],[TURNS[2],.6],[TURNS[2]+.06,.46],[TURNS[3],.46],[TURNS[3]+.06,.36]),spin=way*(wound(t)-8.5);
-      ctx.save();ctx.rotate(spin);body(s,0,-WIND,{pose:TIED,from:i?1-half*q:0,to:i?1:half*q,pivot:i?1:0,turn:s.dir*Math.PI/2,bend:s.dir*s.H/WIND,sx:flat,raw:false});
-      if(gore.blood){const wet=ease(t,TURNS[0],.8);ctx.globalAlpha=.82*wet;ctx.lineCap='round';for(let k=0;k<11;k++){ctx.strokeStyle=RED[k%3];ctx.lineWidth=3+hash(k,i+2)*8;const a=hash(k,i+5)*TAU;ctx.beginPath();ctx.arc(0,0,24+hash(k,i+8)*24,a,a+.4+hash(k,i)*1.1);ctx.stroke();}}
-      ctx.restore();
+  // One winch: the drum with its cable, half of the rival when his turn comes, and the front wheel over him.
+  const MAST=122,FRAME=172,AXIS={u:.503,v:.495};
+  function winch(s,i,t,front){
+    if(t<POSTS[i]-.14)return;
+    const x=post(s,i),flip=i?s.dir:-s.dir,way=flip,turn=way*wound(t),y=hub()+(1-ease(t,POSTS[i]-.14,.14))*-640+spring(s,'post'+i)*.4;
+    ctx.save();ctx.translate(x,y);
+    if(!front)workshop.draw('winch',0,0,FRAME,{flip,...AXIS});
+    else{
+      if(t>=CAUGHT){
+        const half=i?1-WAIST:WAIST,q=clamp((wound(t)-8.5)*WIND/s.H/half),flat=track(t,[TURNS[0],1],[TURNS[0]+.06,.78],[TURNS[1],.78],[TURNS[1]+.06,.6],[TURNS[2],.6],[TURNS[2]+.06,.46],[TURNS[3],.46],[TURNS[3]+.06,.36]),spin=way*(wound(t)-8.5);
+        ctx.save();ctx.rotate(spin);body(s,0,-WIND,{pose:TIED,from:i?1-half*q:0,to:i?1:half*q,pivot:i?1:0,turn:s.dir*Math.PI/2,bend:s.dir*s.H/WIND,sx:flat,raw:false});ctx.restore();
+        if(gore.blood)workshop.draw('mince',0,0,FRAME*track(t,[TURNS[0],.80],[TURNS[3]+.06,1]),{flip,angle:spin,alpha:track(t,[TURNS[0],0],[TURNS[1],.55],[TURNS[2]+.06,1]),...AXIS});
+      }
+      const k=((Math.floor(turn*flip/(Math.PI/18))%6)+6)%6;workshop.draw('wheel'+k,0,0,FRAME,{flip,...AXIS});
     }
-    workshop.draw('reel',0,0,126,{angle:turn});ctx.restore();
-    if(gore.blood&&t>TURNS[0]){ctx.lineCap='round';for(let k=0;k<7;k++){const u=(hash(k,i+3)-.5)*86,l=Math.min(18+hash(k,i+4)*46,(t-TURNS[0])*(16+hash(k,6)*34)),y0=y+Math.sqrt(Math.max(0,61*61-u*u))-3;ctx.strokeStyle=RED[k%2+1];ctx.lineWidth=2+hash(k,i+9)*2.6;ctx.beginPath();ctx.moveTo(x+u,y0);ctx.lineTo(x+u,y0+l);ctx.stroke();}}
+    ctx.restore();
+    if(front&&gore.blood&&t>TURNS[0]){ctx.lineCap='round';for(let k=0;k<6;k++){const u=(hash(k,i+3)-.5)*78,l=Math.min(12+hash(k,i+4)*34,(t-TURNS[0])*(10+hash(k,6)*24)),y0=y+Math.sqrt(Math.max(0,62*62-u*u))-2;ctx.strokeStyle=RED[k%2];ctx.lineWidth=1.1+hash(k,i+9)*1.3;ctx.beginPath();ctx.moveTo(x+u,y0);ctx.lineTo(x+u,y0+l);ctx.stroke();ctx.fillStyle=RED[1];ctx.beginPath();ctx.ellipse(x+u,y0+l,ctx.lineWidth*.8,ctx.lineWidth*1.5,0,0,TAU);ctx.fill();}}
   }
   const wireAt=(s,q)=>wire()+4*q*(1-q)*(13+spring(s,'sag'));
   const linares={name:'ALTA TENSIÓN',cues:['arcShot','arcStorm','cable','chainRun','forkliftImpact','goreBones','goreCrunch','gorePeel','goreSlice','safetyChain','superThunder','woodHit'],length:7.7,
@@ -213,8 +226,9 @@ const fatalScenes = (() => {
     },
     back(s,t){
       for(const i of [0,1]){if(t<POSTS[i]-.14)continue;const y=-640*(1-ease(t,POSTS[i]-.14,.14)),x=post(s,i),lean=spring(s,'post'+i)*.0022;
-        shadow(x,40,.5);ctx.save();ctx.translate(x,FLOOR+7+y);ctx.rotate(lean);workshop.draw('mast',0,0,118,{v:1});ctx.restore();for(let k=0;k<5;k++)if(t>POSTS[i])workshop.draw('rock'+k,x+(k-2)*11,FLOOR+8+(k%2)*3,13+hash(k,i)*9,{angle:k});}
-      if(t>POSTS[1]){const q=ease(t,POSTS[1],.12);ctx.globalAlpha=q;const a=post(s,0)+s.dir*48,b=post(s,1)-s.dir*48;for(const [w,c] of [[4.2,'#0f1218'],[1.5,'#7d8896']]){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();for(let k=0;k<=20;k++)ctx.lineTo(lerp(a,b,k/20),wireAt(s,k/20));ctx.stroke();}ctx.globalAlpha=1;}
+        shadow(x,40,.5);ctx.save();ctx.translate(x,FLOOR+7+y);ctx.rotate(lean);if(t<POSTS[i]){ctx.beginPath();ctx.rect(-90,-420,180,420-26);ctx.clip();}workshop.draw('mast',0,8,MAST,{v:1});ctx.restore();} // the earth only comes up when it lands
+      if(t>POSTS[1]){const q=ease(t,POSTS[1],.12);ctx.globalAlpha=q;const a=post(s,0)+s.dir*48,b=post(s,1)-s.dir*48;line(Array.from({length:13},(_,k)=>[lerp(a,b,k/12),wireAt(s,k/12)]),3.6);ctx.globalAlpha=1;}
+      winch(s,0,t);winch(s,1,t);
     },
     draw(s,t){
       const H=s.H,d=s.dir,Y=FLOOR-LINE,k=taut(t),tw=spring(s,'twang')*.55,up=track(t,[YANK,0],[YANK+.26,1,'back']),flat=ease(t,YANK,.24);
@@ -223,8 +237,8 @@ const fatalScenes = (() => {
         const a=d*Math.PI/2*flat,knot=u=>[x+Math.sin(a)*(u-WAIST)*H*k,y-Math.cos(a)*(u-WAIST)*H*k],chest=knot(.64),feet=knot(.10);
         shadow(x,52+flat*(k-1)*46+flat*20,.42-.16*flat);
         const run=clamp((t-.66)/.14),slack=(1-ease(t,.82,.18))*54; // both reels hook on
-        const line=(i,end)=>{const a=[post(s,i),Y],b=[lerp(a[0],end[0],run),lerp(a[1],end[1],run)];cord([a,[(a[0]+b[0])/2,(a[1]+b[1])/2+slack+(live?Math.sin(t*140+i)*3:0)],b]);};
-        if(t>.66){line(1,chest);line(0,feet);}
+        const pull=(i,end)=>{const a=[post(s,i),Y],b=[lerp(a[0],end[0],run),lerp(a[1],end[1],run)];cord([a,[(a[0]+b[0])/2,(a[1]+b[1])/2+slack+(live?Math.sin(t*140+i)*3:0)],b]);};
+        if(t>.66){pull(1,chest);pull(0,feet);}
         if(t<.30)nervous(s,t);
         else if(t<YANK)body(s,s.x+spring(s,'tug'),FLOOR,{pose:TIED,turn:Math.sin(t*26)*.03,wave:.07,phase:t*20});
         else if(flat<1||k<1.02){body(s,x+shake,y,{pose:TIED,pivot:WAIST,turn:a,wave:.13,phase:t*22});if(flat>=1)lashes(s,u=>x+d*H*(u-WAIST),y,1,[.08,.13,.56,.61,.66]);}
@@ -233,12 +247,12 @@ const fatalScenes = (() => {
           if(live&&flick){at=strung(s,x+shake,y,k,{shade:'xray'});ctx.save();ctx.translate(x+shake,y);ctx.rotate(d*Math.PI/2);ctx.scale(1,lerp(1,k,.8));skeleton(s,0,H*WAIST,t,{glow:.9,limp:.7,jaw:1,hat:false});ctx.restore();}
           else at=strung(s,x+shake,y,k,{flash:live&&t%.12<.05?.4:0});
           lashes(s,at,y,k,[.08,.12,.60,.64,.68]);
-          if(gore.blood&&k>1.5){ctx.lineCap='round';for(let i=0;i<7;i++){const u=(hash(i,4)-.5)*30,l=(k-1.45)*(20+hash(i,6)*58);ctx.strokeStyle=RED[1+i%2];ctx.lineWidth=1.6+hash(i,7)*2.4;ctx.beginPath();ctx.moveTo(x+u,y-3);ctx.lineTo(x+u,y+6+l);ctx.stroke();}}
+          if(gore.blood&&k>1.5){ctx.lineCap='round';for(let i=0;i<7;i++){const u=(hash(i,4)-.5)*30,l=(k-1.45)*(12+hash(i,6)*40);ctx.strokeStyle=RED[i%2];ctx.lineWidth=.9+hash(i,7)*1.5;ctx.beginPath();ctx.moveTo(x+u,y-3);ctx.lineTo(x+u,y+6+l);ctx.stroke();}}
         }
-        if(t>.30&&t<YANK)coils(s.x+spring(s,'tug'),FLOOR,H,3*clamp((t-.30)*9),.52,.68,CABLE,.17);
-        if(t>.70&&t<YANK)coils(s.x,FLOOR,H,2*clamp((t-.70)*9),.08,.16,CABLE,.13);
+        if(t>.30&&t<YANK)winds(s.x+spring(s,'tug'),FLOOR,H,3*clamp((t-.30)*9),.52,.66,.15);
+        if(t>.70&&t<YANK)winds(s.x,FLOOR,H,2*clamp((t-.70)*9),.09,.15,.12);
         if(t>=.05&&t<.80){ // thrown from his own hand, and let go when the reels take over
-          const at=edition.hand(s.owner);if(at){const q=clamp((t-.05)/.25),end=[lerp(at.x,s.x,q),lerp(at.y,FLOOR-H*.60,q)],loose=clamp((t-.62)/.18);ctx.save();ctx.globalAlpha=1-loose;cord([at.x!==undefined?[at.x,at.y]:end,[(at.x+end[0])/2,(at.y+end[1])/2+(t<.30?-44:20+Math.sin(t*36)*6)],end]);ctx.restore();edition.grip(s.owner,at,9);}}
+          const at=edition.hand(s.owner);if(at){const q=clamp((t-.05)/.25),end=[lerp(at.x,s.x,q),lerp(at.y,FLOOR-H*.60,q)],loose=clamp((t-.62)/.18);ctx.save();ctx.globalAlpha=1-loose;cord([[at.x,at.y],[(at.x+end[0])/2,(at.y+end[1])/2+(t<.30?-44:20+Math.sin(t*36)*6)],end]);ctx.restore();edition.grip(s.owner,at,9);}}
         if(live){
           for(let i=0;i<4;i++){const u=i/4*2-1,a=s.x+u*SPAN,b=s.x+(u+.5)*SPAN;drawElectricArc(a,Y+(hash(i,Math.floor(t*20))-.5)*16,b,Y+(hash(i+3,Math.floor(t*20))-.5)*16,t,4.6,i);}
           for(let i=0;i<3;i++)drawElectricArc(s.x+(i-1)*70,Y+12,s.x+(hash(Math.floor(t*15)+i)-.5)*420,FLOOR+4,t,3,i+5);
@@ -250,16 +264,16 @@ const fatalScenes = (() => {
         const q=clamp((t-PART)/(CAUGHT-PART)),k2=track(t,[PART,2.22],[CAUGHT,1,'out']),ends=[];
         for(const i of [0,1]){
           const start=i?H*((NECK-WAIST)*2.22+1-NECK):H*WAIST*2.22,tip=s.x+(i?d:-d)*lerp(start,SPAN,q**1.6),half=i?1-WAIST:WAIST,in1=t>CAUGHT?clamp((wound(t)-8.5)*WIND/H/half):0;if(in1>=1)continue;
-          if(q<1)cord([[post(s,i),Y],[tip,Y]]);
+          if(q<1)line([[post(s,i),Y],[tip,Y]]);
           const edge=i?1-half*in1:half*in1;strung(s,tip,Y,k2,{from:i?WAIST:edge,to:i?edge:WAIST,pivot:edge===0?0:edge,raw:i?'from':'to'});ends[i]=tip-(i?d:-d)*(i?H*((NECK-WAIST)*k2+1-NECK):H*WAIST*k2);
         }
         if(gore.blood&&q<.8&&ends.length>1){ctx.lineCap='round';for(let i=0;i<5;i++){ctx.strokeStyle=RED[i%3+1];ctx.lineWidth=(6-i*.6)*(1-q);ctx.beginPath();for(let j=0;j<=14;j++){const u=j/14;ctx.lineTo(lerp(ends[0],ends[1],u),Y+(i-2)*3+Math.sin(u*Math.PI)*(16+i*9)*(1+q*2)+Math.sin(u*19+i*2)*5);}ctx.stroke();}}
       }
-      wheel(s,0,t);wheel(s,1,t);
+      winch(s,0,t,1);winch(s,1,t,1);
       if(t>LACES){ // his boots, tied by the laces, end up where old boots always do
         const f=clamp((t-LACES)/(HANG-LACES)),on=f>=1,a=(post(s,0)+post(s,1))/2,wy=wireAt(s,.5),x=lerp(post(s,0),a,f),y=on?wy:lerp(hub()-24,wy,f)-Math.sin(f*Math.PI)*62,swing=spring(s,'swing');
         for(const i of [0,1]){const l=on?(i?84:58):42,g=on?swing*(i?.10:.13)+(i?.10:-.10):(i?0:Math.PI)+t*15,bx=x+Math.sin(g)*l,by=y+Math.cos(g)*l;for(const [w,c] of [[3.4,'#1d1510'],[1.7,'#e9dcc2']]){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(bx,by);ctx.stroke();}
-          ctx.save();ctx.translate(bx,by);ctx.rotate(on?-g:-g);workshop.draw('boot',5*(i?1:-1),13,40,{flip:i?1:-1,v:.5});if(gore.blood){ctx.fillStyle=RED[1];ctx.beginPath();ctx.ellipse(-2,-3,10,4,.1,0,TAU);ctx.fill();}ctx.restore();}
+          ctx.save();ctx.translate(bx,by);ctx.rotate(on?-g:-g);workshop.draw('boot',5*(i?1:-1),13,40,{flip:i?1:-1,v:.5});ctx.restore();}
         if(on){ctx.strokeStyle='#e9dcc2';ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(x,y,4,Math.PI,TAU);ctx.stroke();}
       }
     }};
@@ -300,47 +314,56 @@ const fatalScenes = (() => {
 
   // Heraldo --------------------------------------------------------------------
   // One single object from start to end: the rival is rolled where he stands, the
-  // roll is squeezed, lit, lifted to the mouth and smoked at its real size.
-  const GRIPS=[1.52,1.80,2.08],SPARK=2.62,RAISE=2.98,MOUTH=3.34,DRAGS=[3.62,4.52],FLICK=5.42,TOUCH=5.98,STOMP=6.64,BESIDE=70,TRAY=104;
+  // roll is squeezed until it fits a fist, struck on the ground like a match and
+  // smoked. From the moment his fist closes on it, it hangs from that fist.
+  const GRIPS=[1.50,1.80],CAP=1.94,GRAB=2.24,STRIKE=2.74,MOUTH=3.34,DRAGS=[3.62,4.52],FLICK=5.42,TOUCH=5.98,STOMP=6.64,BESIDE=70,STEPIN=14,TRAY=104,CORK=.215;
   const mouth=s=>{const o=s.owner,H=bodyHeight(o);return {x:o.x+s.dir*H*.062,y:o.y-H*.865};};
   const left=t=>lerp(1,.36,ease(t,DRAGS[0],.6)*.5+ease(t,DRAGS[1],.6)*.5);
-  const slim=(s,t)=>track(t,[GRIPS[0],56],[GRIPS[0]+.09,46,'back'],[GRIPS[1],46],[GRIPS[1]+.09,37,'back'],[GRIPS[2],37],[GRIPS[2]+.09,29,'back']),long=(s,t)=>s.H*track(t,[GRIPS[0],.80],[GRIPS[2]+.09,.90]);
+  const slim=t=>track(t,[GRIPS[0],56],[GRIPS[0]+.09,42,'back'],[GRIPS[1],42],[GRIPS[1]+.09,29,'back'],[GRAB,29],[GRAB+.10,15.5,'back']),long=(s,t)=>s.H*track(t,[GRAB,1.06],[GRAB+.1,.94,'back']);
   // The cigarette with its filter on x,y, running along `angle` (0: away from the
-  // owner; -90°: upright). `shown` is how much is rolled, `burnt` what is left.
-  function roll(s,x,y,angle,length,width,{shown=1,burnt=1,lit=0,stain=0,squirm=0,t=0}={}){
-    const f=workshop.frames.cigarette;if(!f||!workshop.ready())return;const cut=.215,n=Math.min(shown,cut+(1-cut)*burnt);if(n<=0)return;
+  // owner; 90°: hanging). `open` is what is still to be rolled at the filter's side,
+  // `burnt` what is left, `fist` where along it the fingers are closed.
+  function roll(s,x,y,angle,length,width,{open=0,burnt=1,lit=0,stain=0,squirm=0,fist=0,t=0}={}){
+    if(!workshop.ready())return;const n=CORK+(1-CORK)*burnt;if(n<=open)return;
     ctx.save();ctx.translate(x,y);ctx.scale(s.dir,1);ctx.rotate(angle);ctx.imageSmoothingEnabled=true;
-    // Drawn in slices, so whoever is inside can still be seen kicking.
-    const slices=squirm?mobileRendering?26:44:1,at=u=>squirm*Math.sin(u*9+t*31)*Math.sin(Math.min(1,u*1.6)*Math.PI*.5)*(u>cut?1:0);
-    for(let i=0;i<slices;i++){const a=n*i/slices,b=n*(i+1)/slices,swell=1+Math.abs(at((a+b)/2))*.035;ctx.drawImage(workshop.sheet,f[0]+f[2]*a,f[1],f[2]*(b-a),f[3],length*a-.4,-width/2*swell+at((a+b)/2),length*(b-a)+.8,width*swell);}
-    ctx.lineCap='round';ctx.strokeStyle='rgba(92,82,70,.40)';ctx.lineWidth=1.3; // the seam of the paper goes round and round
-    for(let u=cut+.05;u<n-.02;u+=.115){ctx.beginPath();ctx.moveTo(length*u,-width*.46);ctx.quadraticCurveTo(length*(u+.055),0,length*(u+.035),width*.46);ctx.stroke();}
-    if(gore.blood&&stain>0){ctx.save();ctx.beginPath();ctx.rect(length*cut,-width/2,length*(n-cut),width);ctx.clip(); // soaks through from the inside
-      ctx.globalCompositeOperation='multiply';for(let i=0;i<13;i++){const big=i<4,u=cut+.07+(big?(i+hash(i,8)*.6)/4:hash(i,8))*.70,v=(hash(i,7)-.5)*width*(big?.7:.9),r=(big?5+hash(i,9)*6:1+hash(i,9)*2.4)*stain,p=hash(i,3)*TAU;ctx.fillStyle=['#c02a33','#9c0f19','#b01a24'][i%3];
-        ctx.beginPath();for(let k=0;k<30;k++){const a=k/30*TAU,e=r*(1+.24*Math.sin(a*3+p)+.16*Math.sin(a*5+p*2)+.10*Math.sin(a*9+p*3));ctx.lineTo(length*u+Math.cos(a)*e*1.25+Math.sin(a)*e*.3,v+Math.sin(a)*e);}ctx.fill();
-        if(big){ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(length*u,v);ctx.lineTo(length*u-r*(2.2+hash(i,4)*2),v+hash(i,6)*3);ctx.stroke();}}
-      ctx.restore();}
-    if(lit){ // ash, a ragged line of ember and its light
-      const e=length*n;ctx.fillStyle='#241814';ctx.beginPath();ctx.moveTo(e-9,-width*.49);for(let i=0;i<=6;i++)ctx.lineTo(e-9-hash(i,3)*6,width*(i/6-.5)*.98);ctx.lineTo(e+2,width*.47);ctx.lineTo(e+2,-width*.47);ctx.fill();
-      const g=ctx.createLinearGradient(e-7,0,e+9,0);g.addColorStop(0,'#c22c08');g.addColorStop(.35,'#ff6a14');g.addColorStop(.55,'#ff9a30');g.addColorStop(.8,'#a9a19c');g.addColorStop(1,'#6d6764');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(e-6,-width*.47);for(let i=0;i<=7;i++)ctx.lineTo(e+5+hash(i,5)*6,width*(i/7-.5)*.88);ctx.lineTo(e-6,width*.47);ctx.fill();
-      ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.6;edition.glow(e,0,width*(.9+lit*.9),width*(.9+lit*.9),'#ff6a1a');}
+    const thin=ease(-width,-40,18),paint=(name,alpha)=>{ // drawn in slices, so whoever is inside can still be seen kicking
+      if(alpha<=0)return;const f=workshop.frames[name],slices=squirm?mobileRendering?20:36:1,at=u=>u>CORK?squirm*Math.sin(u*9+t*31)*Math.sin(Math.min(1,(u-CORK)*2)*Math.PI*.5):0;ctx.globalAlpha=alpha;
+      for(let i=0;i<slices;i++){const a=lerp(open,n,i/slices),b=lerp(open,n,(i+1)/slices),m=(a+b)/2,swell=1+Math.abs(at(m))*.05;ctx.drawImage(workshop.sheet,f[0]+f[2]*a,f[1],f[2]*(b-a),f[3],length*a-.3,-width/2*swell+at(m),length*(b-a)+.6,width*swell);}};
+    const wet=gore.blood?stain:0;
+    if(thin<1){paint('parcel0',1);paint('parcel1',wet);}if(thin>0){paint('human0',thin);paint('human1',thin*wet);}
+    ctx.globalAlpha=1;
+    if(fist){const c=length*fist,g=ctx.createLinearGradient(c-15,0,c+15,0);g.addColorStop(0,'rgba(24,10,4,0)');g.addColorStop(.22,'rgba(24,10,4,.62)');g.addColorStop(.78,'rgba(24,10,4,.62)');g.addColorStop(1,'rgba(24,10,4,0)');ctx.fillStyle=g;ctx.fillRect(c-15,-width*.48,30,width*.96);} // shadow of the fingers
+    if(lit){const e=length*n;workshop.draw('ember',e+1,0,width*.78,{angle:0});ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.55;edition.glow(e,0,width*(1.1+lit*1.3),width*(1.1+lit*1.3),'#ff6a1a');}
     ctx.restore();
   }
-  // Where the filter is and how the roll points, at any moment after it is made.
-  // While it goes up his hands stay still and the roll turns and slides in them.
-  const held=(s,t)=>{const m=mouth(s),l=long(s,t),q=ease(t,RAISE,MOUTH-RAISE),nod=Math.sin(t*2.6)*.025,a=lerp(-Math.PI/2,-.05+nod*q,q),u=lerp(.86,.30,q)*l,x=lerp(s.x,m.x+s.dir*.30*l,q),y=lerp(FLOOR+3-.86*l,m.y,q);return {x:x-s.dir*Math.cos(a)*u,y:y-Math.sin(a)*u,a};};
-  const tipOf=(s,t)=>{const h=held(s,t),l=long(s,t)*(.215+.785*left(t));return {x:h.x+s.dir*Math.cos(h.a)*l,y:h.y+Math.sin(h.a)*l};};
+  // Where his fist is, and how the cigarette passes through it, at any moment
+  // after he grabs it: `u` is the point of the cigarette between his fingers.
+  const HALF=Math.PI/2;
+  function held(s,t){
+    const at=edition.hand(s.owner);if(!at)return null;const l=long(s,t),smoking=at.pose===17;
+    let x=at.x,y=at.y,u=track(t,[GRAB,.10],[STRIKE,.10],[MOUTH,.16],[DRAGS[0]+.62,.16]),a;
+    if(smoking){x+=s.dir*at.tall*.066;y-=at.tall*.016;u=.076;a=.03+Math.sin(t*2.6)*.03;} // in this pose the listed point is his mouth
+    else if(t<MOUTH)a=track(t,[GRAB,HALF],[GRAB+.18,HALF],[STRIKE-.06,.62],[STRIKE+.02,.98],[STRIKE+.20,2.02,'in'],[MOUTH-.08,-.55]);
+    else a=t>FLICK-.12?-.5:-.62+Math.sin(t*3)*.05;
+    return {x:x-s.dir*Math.cos(a)*u*l,y:y-Math.sin(a)*u*l,a,u,at:{...at,x,y}};
+  }
+  const tipOf=(s,t)=>{const h=held(s,t);if(!h)return {x:s.x,y:FLOOR-20};const l=long(s,t)*(CORK+(1-CORK)*left(t));return {x:h.x+s.dir*Math.cos(h.a)*l,y:h.y+Math.sin(h.a)*l};};
   const tray=s=>s.x+s.dir*TRAY;
-  const fernando={name:'ÚLTIMA PITADA',cues:['altFernando','fireWhoosh','goreBones','goreCrunch','gorePeel','heavyStep','lighter','tapeWrap'],length:8.7,
-    owner:t=>t<.20?1:t<1.06?(t%.36<.18?4:0):t<GRIPS[0]-.18?walk(t,11):t<GRIPS[2]+.22?(GRIPS.some(v=>t>v-.10&&t<v+.14)?4:0):t<SPARK+.24?1:t<MOUTH?4:t<FLICK-.12?17:t<FLICK+.28?1:t<STOMP-.50?0:t<STOMP-.03?10:t<STOMP+.32?8:15,
-    move(s,t){const q=clamp((t-STOMP+.48)/.48),near=s.x-s.dir*BESIDE;owner(s,q>0?lerp(near,tray(s),q):lerp(s.home,near,ease(t,1.06,.32))-s.dir*22*ease(t,GRIPS[2]+.14,.12)*(1-ease(t,MOUTH-.10,.14)),FLOOR-(q>0?Math.sin(q*Math.PI)*150+27*q:0));},
-    cam:(s,t)=>({zoom:track(t,[0,1.42],[1.1,1.52],[GRIPS[2],1.72],[SPARK,1.74],[RAISE,1.68],[MOUTH+.1,1.86],[FLICK-.1,1.9],[FLICK+.35,1.42],[STOMP-.4,1.34],[STOMP,1.6,'hit'],[7.5,1.3]),x:track(t,[0,s.x-s.dir*90],[1.1,s.x-s.dir*50],[GRIPS[2],s.x-s.dir*30],[MOUTH,s.x-s.dir*2],[FLICK,s.x-s.dir*6],[TOUCH,s.x+s.dir*50],[7.5,s.x+s.dir*70]),lift:track(t,[1.2,0],[SPARK,16],[MOUTH,24],[FLICK,24],[FLICK+.4,0])}),
+  const fernando={name:'ÚLTIMA PITADA',cues:['altFernando','fireWhoosh','goreBones','goreCrunch','goreCrush','gorePeel','goreSlice','goreSplat','meleeSwing','superCrush','heavyStep','lighter','tapeWrap'],length:8.7,
+    owner:t=>t<.20?1:t<1.06?(t%.36<.18?0:1):t<GRIPS[0]-.18?walk(t,11):t<GRAB-.10?(GRIPS.some(v=>t>v-.10&&t<v+.20)?4:0):t<STRIKE+.26?1:t<MOUTH?19:DRAGS.some(v=>t>v+.66&&t<v+.90)?19:t<FLICK-.12?17:t<FLICK+.28?1:t<STOMP-.50?0:t<STOMP-.03?10:t<STOMP+.32?8:15,
+    // His step is measured from his fist, so the hand reaches the cigarette and not the other way round.
+    move(s,t){const q=clamp((t-STOMP+.48)/.48),near=s.x-s.dir*BESIDE,strike=track(t,[GRAB+.18,0],[STRIKE-.06,-10],[STRIKE+.20,16,'in'],[MOUTH,0]);owner(s,q>0?lerp(near,tray(s),q):lerp(s.home,near,ease(t,1.06,.32))+s.dir*(strike-STEPIN*ease(t,GRAB-.12,.10)),FLOOR-(q>0?Math.sin(q*Math.PI)*150+27*q:0));},
+    cam:(s,t)=>({zoom:track(t,[0,1.42],[1.1,1.52],[GRIPS[1],1.72],[GRAB+.1,1.84],[STRIKE,1.72],[MOUTH+.1,1.86],[FLICK-.1,1.9],[FLICK+.35,1.42],[STOMP-.4,1.34],[STOMP,1.6,'hit'],[7.5,1.3]),x:track(t,[0,s.x-s.dir*90],[1.1,s.x-s.dir*50],[GRAB,s.x-s.dir*26],[MOUTH,s.x-s.dir*2],[FLICK,s.x-s.dir*6],[TOUCH,s.x+s.dir*50],[7.5,s.x+s.dir*70]),lift:track(t,[1.2,0],[GRAB,16],[STRIKE,4],[MOUTH,24],[FLICK,24],[FLICK+.4,0])}),
     update(s,t,{once,flow}){
       const H=s.H,top=FLOOR-long(s,t);
       once(.08,()=>{say('meleeSwing');say('tapeWrap');});once(.52,()=>say('tapeWrap'));once(.90,()=>say('gorePeel'));if(within(t,.22,1.0))flow(24,()=>dustBurst(s.x+rnd(-26,26),FLOOR,1));
-      GRIPS.forEach((v,i)=>once(v,()=>{screenShake=9+i*3;pause(s,.055);say(i>1?'goreCrush':'goreCrunch');say('goreSplat');kick(s,'gulp',-60-i*20);for(const d of [-1,1])spray(s.x+d*8,top+4,18+i*12,-Math.PI/2+d*.5,.8,380+i*70,1);spray(s.x,FLOOR-4,16+i*8,-Math.PI/2,2.8,240,1);pool(s.x,40+i*18);if(i===2){toss('boot',s.x,FLOOR-14,-s.dir*150,-300);toss('boot',s.x,FLOOR-14,s.dir*170,-330);splash(4);}}));
-      once(SPARK-.24,()=>say('lighter'));once(SPARK,()=>{say('fireWhoosh');burst(s.x,top-4,'#ff7a2c',18);});if(within(t,SPARK,MOUTH)){const e=tipOf(s,t);flow(26,()=>smoke(e.x,e.y-6,1,8,'#a59fa3',60,5,.5));}
-      once(RAISE,()=>say('meleeSwing'));once(MOUTH,()=>say('altFernando'));
+      GRIPS.forEach((v,i)=>once(v,()=>{screenShake=9+i*3;pause(s,.055);say(i?'goreCrush':'goreCrunch');say('goreSplat');kick(s,'gulp',-60-i*20);for(const d of [-1,1])spray(s.x+d*8,FLOOR-long(s,t)*(1-CORK),18+i*12,-Math.PI/2+d*.5,.8,380+i*70,1);spray(s.x,FLOOR-4,16+i*8,-Math.PI/2,2.8,240,1);pool(s.x,40+i*18);if(i){toss('boot',s.x,FLOOR-14,-s.dir*150,-300);toss('boot',s.x,FLOOR-14,s.dir*170,-330);}}));
+      once(CAP,()=>{say('tapeWrap');say('gorePeel');});
+      once(GRAB,()=>{screenShake=15;pause(s,.07);say('goreCrunch');say('goreBones');for(const y of [top,FLOOR-3])spray(s.x,y,34,y===top?-Math.PI/2:-Math.PI/2,y===top?.6:2.8,420,1);cloud(s.x,FLOOR-70,5,24);pool(s.x,80);splash(4);});
+      once(STRIKE-.10,()=>say('meleeSwing'));once(STRIKE+.02,()=>{say('goreSlice');dustBurst(s.x,FLOOR,8);});
+      if(within(t,STRIKE,STRIKE+.22)){const e=tipOf(s,t);flow(90,()=>burst(e.x,Math.min(FLOOR-2,e.y),Math.random()<.4?'#ffe0a0':'#ff7a2c',1));}
+      once(STRIKE+.12,()=>{say('fireWhoosh');say('lighter');});if(within(t,STRIKE+.14,MOUTH)){const e=tipOf(s,t);flow(26,()=>smoke(e.x,e.y-6,1,8,'#a59fa3',60,5,.5));}
+      once(MOUTH,()=>say('altFernando'));
       const m=mouth(s),e=tipOf(s,t);
       if(within(t,MOUTH,FLICK))flow(9,()=>smoke(e.x,e.y-8,1,7,'#a59fa3',54,4,.42));
       DRAGS.forEach((v,i)=>{once(v,()=>{say('fireWhoosh');say('goreCrunch');});once(v+.30,()=>say(i?'goreBones':'goreSplat'));
@@ -358,33 +381,34 @@ const fatalScenes = (() => {
       if(t>TOUCH-.64){const y=track(t,[TOUCH-.64,-420],[TOUCH-.34,0,'in']),q=t>=STOMP?.62:1;shadow(tray(s),96,.5);workshop.draw('ashtray',tray(s),FLOOR+16+y,196,{v:.94,sy:q});}
     },
     draw(s,t){
-      const H=s.H,q=ease(t,.20,.86),w=slim(s,t),l=long(s,t),gulp=spring(s,'gulp');
-      if(t<RAISE){
-        shadow(s.x,lerp(52,36,ease(t,GRIPS[0],.6)));
-        const top=FLOOR+3-l*q,sink=ease(t,SPARK-.20,.22),wob=t<1.1?Math.sin(t*24)*.045:Math.sin(t*19)*.018;
+      const H=s.H,q=ease(t,.20,.86),w=slim(t),l=long(s,t),gulp=spring(s,'gulp');
+      if(t<GRAB+.06){
+        shadow(s.x,lerp(52,30,ease(t,GRIPS[0],.8)));
+        // From the boots up: the paper stops at his neck, and the cork goes over his head at the end.
+        const cap=ease(t,CAP,.18),open=lerp(1,CORK,q)*(1-cap),top=FLOOR+3-l*(1-open),sink=cap,wob=t<1.1?Math.sin(t*24)*.045:Math.sin(t*19)*.018;
         if(t<.12)nervous(s,t);
-        else if(sink<1){ // only what still sticks out of the paper; at the flame he hides inside
+        else if(sink<1){ // only what still sticks out of the paper
           ctx.save();ctx.beginPath();ctx.rect(s.x-120,-300,240,300+top+4);ctx.clip();
-          const squash=1-(56-w)/56*.34;body(s,s.x,FLOOR+sink*H*.34-gulp*.12,{pose:15,turn:wob,from:Math.max(0,q*.70),raw:false,sx:squash*(1-sink*.35),wave:.04,phase:t*18});ctx.restore();
+          const squash=1-(56-w)/56*.34;body(s,s.x,FLOOR+sink*H*.20-gulp*.12,{pose:15,turn:wob,from:Math.max(0,q*.74),raw:false,sx:squash*(1-sink*.35),wave:.04,phase:t*18});ctx.restore();
         }
-        if(q>0)roll(s,s.x,FLOOR+3,-Math.PI/2+(t<1.1?wob:Math.sin(t*19)*.012),l,w,{shown:q,stain:ease(t,GRIPS[0],.75),lit:t>SPARK?.5+.3*Math.sin(t*31):0,squirm:t>GRIPS[0]?1.4:0,t});
+        const a=HALF-(t<1.1?wob:Math.sin(t*19)*.012);
+        if(q>0)roll(s,s.x-s.dir*Math.cos(a)*l,FLOOR+3-Math.sin(a)*l,a,l,w,{open,stain:ease(t,GRIPS[0],.75),squirm:t>GRIPS[0]?1.3:0,t});
         const at=edition.hand(s.owner);
-        if(at&&t<1.12){ // a ribbon of rolling paper from his hands to the edge of the roll
-          const f=clamp((t-.02)/.18),x1=lerp(at.x,s.x-s.dir*w*.34,f),y1=lerp(at.y,Math.min(FLOOR-10,top+12),f),edge=(u,o)=>[lerp(at.x,x1,u),lerp(at.y,y1,u)+Math.sin(u*Math.PI)*15+Math.sin(u*8-t*26)*5*Math.sin(u*Math.PI)+o*(8+5*u+3*Math.sin(u*7-t*21))];
-          ctx.save();ctx.globalAlpha=clamp((1.12-t)*9);const g=ctx.createLinearGradient(at.x,at.y,x1,y1);[['#d9d3c6',0],['#ffffff',.22],['#c9c2b3',.45],['#fbf8f0',.68],['#bdb5a5',1]].forEach(([c,p])=>g.addColorStop(p,c));ctx.fillStyle=g;ctx.strokeStyle='rgba(96,86,72,.75)';ctx.lineWidth=1.2;
-          ctx.beginPath();for(let k=0;k<=16;k++)ctx.lineTo(...edge(k/16,-1));for(let k=16;k>=0;k--)ctx.lineTo(...edge(k/16,1));ctx.closePath();ctx.fill();ctx.stroke();
-          ctx.restore();edition.grip(s.owner,at,10);
+        if(at&&t<1.12){ // a ribbon of rolling paper from his fist to the edge of the roll
+          const f=clamp((t-.02)/.18),x1=lerp(at.x,s.x-s.dir*w*.40,f),y1=lerp(at.y,Math.min(FLOOR-12,top+12),f),edge=(u,o)=>[lerp(at.x,x1,u),lerp(at.y,y1,u)+Math.sin(u*Math.PI)*15+Math.sin(u*8-t*26)*5*Math.sin(u*Math.PI)+o*(4+9*u+3*u*Math.sin(u*7-t*21))];
+          ctx.save();ctx.globalAlpha=clamp((1.12-t)*9);const g=ctx.createLinearGradient(at.x,at.y,x1,y1);[['#8f887b',0],['#d8d3c8',.16],['#a9a294',.40],['#d3cec3',.66],['#8d8678',1]].forEach(([c,p])=>g.addColorStop(p,c));ctx.fillStyle=g;ctx.strokeStyle='rgba(60,52,42,.45)';ctx.lineWidth=.8;
+          ctx.beginPath();for(let k=0;k<=16;k++)ctx.lineTo(...edge(k/16,-1));for(let k=16;k>=0;k--)ctx.lineTo(...edge(k/16,1));ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();edition.grip(s.owner,at,10);
         }
-        if(at&&t>GRIPS[2]+.24&&t<SPARK+.24){ // the lighter in his raised fist
-          const on=t>SPARK-.24;workshop.draw('lighter',at.x+s.dir*4,at.y-6,28,{flip:s.dir});if(on){edition.flame(at.x+s.dir*3,at.y-15,36,12,t,1);ctx.save();ctx.globalCompositeOperation='lighter';edition.glow(at.x,at.y-30,46,46,'#ff9a3a');ctx.restore();}edition.grip(s.owner,at,8);
-        }
+        if(at&&at.pose===4&&t>1.2)edition.grip(s.owner,{...at,x:at.x-s.dir*2,y:at.y-3},17); // the near palm presses on it, the other one stays behind
+        if(at&&t>=GRAB-.08)edition.grip(s.owner,at,10);
       }else if(t<FLICK){
-        const h=held(s,t),glow=DRAGS.reduce((a,v)=>Math.max(a,Math.sin(clamp((t-v)/.62)*Math.PI)),0);
-        shadow(s.x,lerp(36,60,ease(t,RAISE,.3)),.3);roll(s,h.x,h.y,h.a,l,w,{burnt:left(t),stain:1,lit:.55+glow*1.1+.15*Math.sin(t*31),squirm:1+glow*2.2,t});
-        const at=edition.hand(s.owner);if(at)edition.grip(s.owner,t<MOUTH?at:{...at,x:at.x+s.dir*5,y:at.y+3},t<MOUTH?13:12);
+        const h=held(s,t),glow=DRAGS.reduce((a,v)=>Math.max(a,Math.sin(clamp((t-v)/.62)*Math.PI)),0);if(!h)return;
+        shadow(s.x,lerp(30,56,ease(t,STRIKE,.3)),.28);
+        roll(s,h.x,h.y,h.a,l,w,{burnt:left(t),stain:1,lit:t>STRIKE+.12?.55+glow*1.1+.15*Math.sin(t*31):0,squirm:.7+glow*1.1,fist:h.u,t});
+        edition.grip(s.owner,h.at,h.at.pose===17?8.5:10); // his fingers, closed over it
       }else if(t<STOMP){
         const f=clamp((t-FLICK)/(TOUCH-FLICK)),m=mouth(s),rest=f>=1,hop=rest?Math.abs(Math.sin((t-TOUCH)*15))*7:0,spin=f*TAU*2;
-        const cl=l*(.215+.785*left(t)),cx=lerp(m.x+s.dir*cl/2,tray(s),f),cy=lerp(m.y,FLOOR-26,f*f)-Math.sin(f*Math.PI)*100-hop,a=rest?-.22+Math.sin(t*28)*.06:spin-.22*f;
+        const cl=l*(CORK+(1-CORK)*left(t)),cx=lerp(m.x+s.dir*cl/2,tray(s),f),cy=lerp(m.y,FLOOR-26,f*f)-Math.sin(f*Math.PI)*100-hop,a=rest?-.22+Math.sin(t*28)*.06:spin-.22*f;
         roll(s,cx-s.dir*Math.cos(a)*cl/2,cy-Math.sin(a)*cl/2,a,l,w,{burnt:left(t),stain:1,lit:.9,squirm:3,t});
       }
       // The second breath of smoke says it all.
