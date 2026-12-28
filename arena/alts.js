@@ -25,9 +25,8 @@ const craft = (() => {
   const glow=(x,y,w,h,color,alpha=1)=>{ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha*=alpha;edition.glow(x,y,w,h,color);ctx.restore();};
   // Volumetric puffs rendered once in white and dyed: dust, cement, smoke.
   const DUST='#cdb894',SMOKE='#a9a7b4',dyed=new Map();
-  function puff(i,x,y,r,alpha,turn=0,tone=DUST){
-    if(alpha<=.01||r<=0||!workshop.ready())return;
-    const n=((Math.floor(i)%6)+6)%6,id=tone+n,t=workshop.frames['smoke'+n];let c=dyed.get(id);
+  function dye(n,tone){
+    const id=tone+n,t=workshop.frames['smoke'+n];let c=dyed.get(id);
     if(!c){
       if(dyed.size>140)dyed.clear();
       c=document.createElement('canvas');c.width=t[2];c.height=t[3];const g=c.getContext('2d');
@@ -36,6 +35,13 @@ const craft = (() => {
       // Feathered rim: piled puffs melt into each other instead of showing discs.
       g.translate(t[2]/2,t[3]/2);g.scale(t[2]/2,t[3]/2);const soft=g.createRadialGradient(0,0,.12,0,0,1);soft.addColorStop(0,'rgba(0,0,0,1)');soft.addColorStop(.45,'rgba(0,0,0,.78)');soft.addColorStop(.78,'rgba(0,0,0,.22)');soft.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=soft;g.fillRect(-1,-1,2,2);dyed.set(id,c);
     }
+    return c;
+  }
+  // What the first blow raises, prepared before the bell.
+  const preparations=()=>[DUST,SMOKE].flatMap(tone=>[0,1,2,3,4,5].map(n=>()=>{if(workshop.ready())dye(n,tone);}));
+  function puff(i,x,y,r,alpha,turn=0,tone=DUST){
+    if(alpha<=.01||r<=0||!workshop.ready())return;
+    const n=((Math.floor(i)%6)+6)%6,t=workshop.frames['smoke'+n],c=dye(n,tone);
     ctx.save();ctx.globalAlpha*=Math.min(1,alpha);ctx.translate(x,y);ctx.rotate(turn);ctx.imageSmoothingEnabled=true;const w=r*2.5,h=w*t[3]/t[2];ctx.drawImage(c,-w/2,-h/2,w,h);ctx.restore();
   }
   // Smoke of every other move: same particles, now with volume.
@@ -378,5 +384,5 @@ const craft = (() => {
     }
     hug(true);
   }
-  return {pose,motion,draw,hands,hug,jet,pipe,haze,grit,wave,lizard,puff,chips,dust,shade,BALL};
+  return {pose,motion,preparations,draw,hands,hug,jet,pipe,haze,grit,wave,lizard,puff,chips,dust,shade,BALL};
 })();

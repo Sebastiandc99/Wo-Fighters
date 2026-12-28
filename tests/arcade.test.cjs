@@ -393,3 +393,34 @@ test("in the tournament every rival waits in another arena, and the menu goes ba
   assert.deepEqual(seen,["planta","salinas","generadores","planta","salinas"]);
   g.run("openStageSelection()");assert.equal(g.run("stageChoice"),"planta");
 });
+test("the artwork of a fight is unpacked beforehand, and every tile and slice of it is painted from the ready copy",async()=>{
+  const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
+  const drawn=[],closed=[],unpacked=[];
+  class Context{drawImage(...a){drawn.push(a);}}
+  const bitmap=(name,width,height)=>({name,width,height,close(){closed.push(name);}});
+  const sandbox=vm.createContext({CanvasRenderingContext2D:Context,
+    fetch:async url=>({ok:!url.includes("missing"),blob:async()=>url}),
+    createImageBitmap:async(source,x,y,w,h)=>{const name=(source.name||source)+(w?"#"+[x,y,w,h]:"");unpacked.push(name);return bitmap(name,w||500,h||500);}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,"..","arena","artwork.js"),"utf8")+";globalThis.artwork=artwork",sandbox);
+  const {artwork}=sandbox,g=new Context(),sheet={src:"sheet"},portrait={src:"portrait"},missing={src:"missing"},tiles=[[2,2,100,200],[110,2,50,60]];
+  g.drawImage(sheet,2,2,100,200,0,0,10,20);assert.equal(drawn.pop()[0],sheet);
+  const work=artwork.keep([[sheet,tiles],[portrait],[missing]]);
+  assert.equal(artwork.pending(),true);assert.equal(artwork.waiting(sheet),true);await work;
+  assert.equal(artwork.pending(),false);assert.deepEqual(closed.splice(0),["sheet"]);
+  g.drawImage(sheet,110,2,50,60,7,8,25,30);assert.deepEqual(drawn.pop().map(v=>v.name||v),["sheet#110,2,50,60",7,8,25,30]);
+  g.drawImage(sheet,2,101.5,100,101,7,8,25,30);assert.deepEqual(drawn.pop().map(v=>v.name||v),["sheet#2,2,100,200",0,99,100,101,7,8,25,30]);
+  g.drawImage(portrait,1,2,3,4);assert.equal(drawn.pop()[0].name,"portrait");
+  g.drawImage(missing,1,2);assert.equal(drawn.pop()[0],missing); // the browser paints it as always
+  await artwork.keep([[portrait]]);
+  assert.deepEqual(closed.sort(),["sheet#110,2,50,60","sheet#2,2,100,200"]);assert.equal(unpacked.filter(n=>n==="portrait").length,1);
+  g.drawImage(sheet,2,2,100,200,0,0,10,20);assert.equal(drawn.pop()[0],sheet);
+});
+test("both fighters are ready before the first blow, and nothing is painted behind the opaque versus card",()=>{
+  const g=arena();g.run('gameMode="versus";startGame("matias","dario");var scenes=0;const paint=drawFight;drawFight=()=>{scenes++;paint();};draw()');
+  assert.equal(g.run("scenes"),0);
+  g.run("while(renderWarmQueue.length)warmRenderFrame();draw();draw();draw()");assert.equal(g.run("scenes"),1);
+  g.run('vsTime=.2;draw();draw()');assert.equal(g.run("scenes"),3);
+  let surfaces=0;const create=g.sandbox.document.createElement;g.sandbox.document.createElement=tag=>{if(tag==="canvas")surfaces++;return create(tag);};
+  g.run('vsTime=0;state="playing";introElapsed=9;for(const f of fighters)for(let pose=0;pose<16;pose++){const p=renderedFighter(f);p.pose=pose;edition.draw(p,1,false,f);}');
+  assert.equal(surfaces,0);
+});

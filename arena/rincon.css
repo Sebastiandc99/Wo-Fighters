@@ -32,7 +32,7 @@
 #arcade .selection-info h3{font-size:3cqw}
 #arcade .select-screen .select-help{display:none}
 #arcade .stage-screen{background:#0b192c}
-#arcade .health-shell,#arcade .power-shell{border-width:1px}
+#arcade .health-shell,#arcade .power-shell{border-width:1px;contain:size layout}
 #arcade .power-fill{background:linear-gradient(#9bfff6,#0ec2e8 55%,#0084c2)}
 #arcade .name-row strong,#arcade .timer{font-family:"KP Display",Impact,sans-serif;letter-spacing:.045em}
 #arcade .timer{line-height:1.1}

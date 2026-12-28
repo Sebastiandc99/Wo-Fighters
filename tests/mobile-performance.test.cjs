@@ -262,3 +262,30 @@ test('gray arena remains eligible for GPU rendering after its one-time pixel con
  assert.ok(options.every(setting=>!setting?.willReadFrequently));
  assert.equal(g.run('stageRaster.graySurface.width'),g.run('stageRaster.surface.width'));
 });
+
+test('a phone that misses the pace of a 120 Hz screen settles for an even 60; a quick one keeps it',()=>{
+  const run=(slow,mobile=true)=>{
+    const g=game();if(mobile)g.run('navigator.maxTouchPoints=1;syncViewport()');
+    return g.run(`(()=>{let now=1000,painted=[];for(let i=0;i<900;i++){now+=${slow}&&i%4===0?1000/60:1000/120;if(!skipsFrame(now)){pace.painted=now;painted.push(now);}}
+      const last=painted.slice(-60);return (last.at(-1)-last[0])/59;})()`);
+  };
+  assert.ok(Math.abs(run(false)-1000/120)<.01);
+  const paced=run(true);assert.ok(paced>=1000/60-.01&&paced<22,String(paced));
+  assert.ok(run(true,false)<12); // desktop is left alone
+});
+
+test('90 and 60 Hz phones paint every frame, however slow they are',()=>{
+  for(const hertz of [60,90]){
+    const g=game();g.run('navigator.maxTouchPoints=1;syncViewport()');
+    assert.equal(g.run(`(()=>{let now=1000,skipped=0;for(let i=0;i<900;i++){now+=1000/${hertz}*(i%5===0?2:1);if(skipsFrame(now))skipped++;else pace.painted=now;}return skipped;})()`),0);
+  }
+});
+
+test('the refilling energy bar moves in steps on phones and only gains and expenses slide',()=>{
+  const g=game();g.run('navigator.maxTouchPoints=1;syncViewport();player.power=40;updateHud()');
+  const style=g.nodes.get('leftPower').style;let writes=0,value=style.width;
+  Object.defineProperty(style,'width',{get:()=>value,set:v=>{writes++;value=v}});
+  g.run('for(let i=0;i<20;i++){player.power+=.1;updateHud()}');
+  assert.ok(writes<=2,String(writes));assert.equal(value,'42%');assert.equal(style.transition,'none');
+  g.run('player.power=12;updateHud()');assert.equal(value,'12%');assert.equal(style.transition,'');
+});

@@ -2,7 +2,7 @@
 // Versus card of the 3D arena: both fighters in the foreground, cut out from
 // their own portraits, over the arena where they are about to fight.
 const versusCard = (() => {
-  const LENGTH=3;
+  const LENGTH=3,FADE=.3;
   // Side each portrait looks to; 0 is a frontal one, which is never mirrored.
   const LOOK={angel:0,primitivo:0,peluche:1,tren:1,linares:0,gabriel:0,fernando:-1,german:-1,matias:0,dario:0};
   // Horizontal centre of the face inside the image, height of the figure on screen.
@@ -14,7 +14,7 @@ const versusCard = (() => {
   // The arena, enlarged and out of focus. Shrinking it first is the blur.
   function scenery(){
     const image=backdrop.image(),key=stageChoice+backdrop.index();if(!image?.complete||!image.naturalWidth)return null;
-    if(sceneryKey===key)return blurred;
+    if(sceneryKey===key)return blurred;if(artwork.waiting(image))return null;
     const c=document.createElement('canvas');c.width=320;c.height=180;const g=c.getContext('2d');
     g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(image,0,0,320,180);
     sceneryKey=key;return blurred=c;
@@ -27,7 +27,7 @@ const versusCard = (() => {
     const image=art[f.kind],q=smoothstep(t/.42),iw=image.naturalWidth||0,ih=image.naturalHeight||0;
     ctx.save();ctx.translate(side*((1-q)*620-t*7),0);
     wash(480+side*300,300,330,360,TONE[f.kind],.34);
-    if(iw){
+    if(iw&&!artwork.waiting(image)){
       const h=ih/iw>.95?590:556,w=h*iw/ih,flip=LOOK[f.kind]&&LOOK[f.kind]===side?-1:1;
       // The face sits on the outer third, leaning slightly towards the rival.
       ctx.translate(480+side*292,540);ctx.rotate(side*-.035);ctx.scale(flip*(1+t*.012),1+t*.012);
@@ -43,7 +43,7 @@ const versusCard = (() => {
     const g=ctx.createLinearGradient(0,498-size*.75,0,500);g.addColorStop(0,'#ffffff');g.addColorStop(1,'#d9c9a4');ctx.fillStyle=g;ctx.fillText(name,x,498);ctx.restore();
   }
   function draw(t){
-    const out=smoothstep((t-LENGTH+.3)/.3);
+    const out=smoothstep((t-LENGTH+FADE)/FADE);
     ctx.save();ctx.globalAlpha=1-out;ctx.fillStyle='#07060a';ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);
     const arena=scenery();
     if(arena){const k=1.16+t*.02,w=960*k,h=540*k;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(arena,480-w/2,270-h/2,w,h);}
@@ -63,12 +63,15 @@ const versusCard = (() => {
     const p=smoothstep((t-.36)/.2);
     if(p>0){
       ctx.save();ctx.translate(480,322);ctx.scale(3.2-2.2*p,3.2-2.2*p);ctx.globalAlpha=p*(1-out);
-      if(mark.naturalWidth){const h=300,w=h*mark.naturalWidth/mark.naturalHeight;ctx.imageSmoothingEnabled=true;ctx.drawImage(mark,-w/2,-h/2,w,h);}
+      if(mark.naturalWidth&&!artwork.waiting(mark)){const h=300,w=h*mark.naturalWidth/mark.naturalHeight;ctx.imageSmoothingEnabled=true;ctx.drawImage(mark,-w/2,-h/2,w,h);}
       else{ctx.textAlign='center';ctx.font='400 150px "KP Display", Impact, sans-serif';ctx.lineWidth=18;ctx.strokeStyle='#fff';ctx.strokeText('VS',0,50);ctx.fillStyle='#f0a818';ctx.fillText('VS',0,50);}
       ctx.restore();
       const flash=1-(t-.54)/.22;if(t>.54&&flash>0){ctx.globalAlpha=flash*.7;ctx.fillStyle='#fff4d8';ctx.fillRect(0,0,960,540);}
     }
     ctx.restore();
   }
-  return {LENGTH,draw};
+  const pictures=kinds=>[...kinds.filter(kind=>art[kind]).map(kind=>[art[kind]]),[mark]];
+  // While the card is opaque nothing behind it can be seen.
+  const covers=left=>left>FADE;
+  return {LENGTH,draw,pictures,covers};
 })();

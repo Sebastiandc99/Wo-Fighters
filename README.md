@@ -56,6 +56,7 @@ de `edition`, y en `arena/rincon.js`; las pruebas están en `tests/arcade.test.c
 - Segundo poder de Germán, «Corte de calle»: patea una valla de obra que barre el piso empujando los conos y tira al rival. Cubrirse la frena y saltar la esquiva. Sus sonidos salen de grabaciones reales con `scripts/build-barrier-audio.py` (fuentes en `scripts/grabaciones/CREDITOS.md`).
 - Darío pide el colectivo por radio (0,46 s) y entra desde el borde de la pantalla; si lo golpean mientras llama, no viene. Su segundo poder es una valija que va y vuelve (`arena/luggage.js`) y puede pegar en cada pasada.
 - PRÁCTICA: sin reloj, con vida y energía recargables; el rival se cambia desde la pausa.
+- Rendimiento en el celular: `arena/artwork.js` descomprime las imágenes de la próxima pelea antes de empezar y fuera del hilo del juego; durante la presentación se preparan las poses, el humo y las explosiones (`preparations`). Una imagen nueva que se dibuje en la pelea se agrega a `pictures`. La energía avanza de a 1% en el celular, y si una pantalla de 120 Hz pierde cuadros el juego pasa a 60 parejos (`skipsFrame`).
 
 ## Verificación
 

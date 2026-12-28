@@ -468,5 +468,7 @@ const superShow = (() => {
   const flash=()=>{ // one decaying flash per main explosion, outside the camera
     for(const e of effects)if(e.type==='blast'&&e.radius>=.8){const t=e.maxLife-e.life;if(t>=0&&t<.13){ctx.save();ctx.globalAlpha=.62*(1-t/.13)*Math.min(1,e.radius);ctx.fillStyle=THEMES[e.color][1];ctx.fillRect(0,0,VIEW_WIDTH,VIEW_HEIGHT);ctx.restore();}}
   };
-  return {PRELUDE,SHOWS,impact,blast,cues,camera,drawCutIn,drawFrame,drawBlasts,flash,drawGantt,drawFlight,drawWreck,GUARD_WINDOW,containerFrame,paddle,drawPaddle,moveFernando,fernandoPose,fernandoMotion,fernandoVictimPose,drawFire,drawRain};
+  // Clouds of the explosions these two can set off, prepared before the bell.
+  const preparations=kinds=>[...new Set(kinds.flatMap(kind=>THEMES[SHOWS[kind]?.[0]]||[]))].map(color=>()=>puff(color));
+  return {PRELUDE,SHOWS,preparations,impact,blast,cues,camera,drawCutIn,drawFrame,drawBlasts,flash,drawGantt,drawFlight,drawWreck,GUARD_WINDOW,containerFrame,paddle,drawPaddle,moveFernando,fernandoPose,fernandoMotion,fernandoVictimPose,drawFire,drawRain};
 })();

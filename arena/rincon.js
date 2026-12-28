@@ -17,6 +17,8 @@ window.rinconArena = (() => {
 
   // Darío holding the radio to his mouth (scripts/build-radio-pose.py).
   const radioPose=new Image();radioPose.decoding='async';radioPose.src='arena/dario-radio.webp';
+  let radioTile=null;
+  const radioCell=()=>radioTile??=[0,0,radioPose.naturalWidth,radioPose.naturalHeight];
 
   // Camera at z=-760. At z=0 a world unit is a pixel, as in the combat engine.
   const focal = 760, horizon = 246;
@@ -143,7 +145,7 @@ window.rinconArena = (() => {
     const trail=ghost && frame.trailPose;
     if(!ghost && kind==='dario' && radioPose.naturalWidth && f.action==='special' && f.specialStyle==='personnelBus' && !workCinematic && f.actionTime>.10 && f.actionDuration-f.actionTime>.04){
       const height=guardHeight,width=height*radioPose.naturalWidth/radioPose.naturalHeight;
-      return {f,pose:50,image:radioPose,tile:[0,0,radioPose.naturalWidth,radioPose.naturalHeight],height,width,offset:-width*anchors[0]};
+      return {f,pose:50,image:radioPose,tile:radioCell(),height,width,offset:-width*anchors[0]};
     }
     const pose=trail?trail.pose:(state==='intro'||state==='paused' && pauseFrom==='intro')?0:ghost && frame.pose>=0 && frame.pose<=14 ? frame.pose:poseOf(f,frame);
     const tile=frames[kind][pose];
@@ -161,30 +163,54 @@ window.rinconArena = (() => {
   }
 
   // Directional shadows and short, low-contrast floor reflections.
+  // Both derived pictures are kept per tile, so every pose drawn from it shares them.
   const silhouettes=new Map();
   function silhouette(a){
-    let id=a.f.kind+':'+a.pose;
-    if(!silhouettes.has(id)){
+    if(!silhouettes.has(a.tile)){
       const c=document.createElement('canvas');c.width=112;c.height=112;
       const p=c.getContext('2d');
       p.drawImage(a.image,...a.tile,0,0,112,112);
       p.globalCompositeOperation='source-in';p.fillStyle='#101222';p.fillRect(0,0,112,112);
-      silhouettes.set(id,c);
+      silhouettes.set(a.tile,c);
     }
-    return silhouettes.get(id);
+    return silhouettes.get(a.tile);
   }
   // Flat, full-detail cut-outs: a warm rim behind the fighter and the hit flash.
-  const cutouts=new Map();
+  // 'stone' is the same figure under a coat of concrete.
+  const RIM='#ffdca0',FLASH='#fff3d6',cutouts=new Map();
   function cutout(a,color){
-    const id=a.f.kind+':'+a.pose+':'+color;
-    let c=cutouts.get(id);
+    let set=cutouts.get(a.tile);if(!set)cutouts.set(a.tile,set={});
+    let c=set[color];
     if(!c){
-      if(cutouts.size>90)cutouts.delete(cutouts.keys().next().value);
-      c=document.createElement('canvas');c.width=Math.max(1,Math.round(a.tile[2]));c.height=Math.max(1,Math.round(a.tile[3]));
-      const g=c.getContext('2d');g.drawImage(a.image,...a.tile,0,0,c.width,c.height);
-      g.globalCompositeOperation='source-in';g.fillStyle=color;g.fillRect(0,0,c.width,c.height);cutouts.set(id,c);
+      c=set[color]=document.createElement('canvas');c.width=Math.max(1,Math.round(a.tile[2]));c.height=Math.max(1,Math.round(a.tile[3]));
+      const g=c.getContext('2d');if(color==='stone')g.filter='grayscale(1) contrast(.65) brightness(1.4)';
+      g.drawImage(a.image,...a.tile,0,0,c.width,c.height);
+      if(color!=='stone'){g.globalCompositeOperation='source-in';g.fillStyle=color;g.fillRect(0,0,c.width,c.height);}
     }
     return c;
+  }
+  // Paints beforehand what these fighters will need, one small step at a time, so
+  // no pose is prepared in the middle of a blow.
+  function preparations(kinds){
+    const steps=[()=>{if(images.crowd.naturalWidth)crowdSheet();}],wanted=new Set();
+    for(const kind of new Set(kinds)){
+      if(!images[kind])continue;
+      const [sheet,start]=lookup[kind],own=frames[kind].map(tile=>[images[kind],tile]);
+      const entrance=sheet===kind?own.splice(start,4):frames[sheet].slice(start,start+4).map(tile=>[images[sheet],tile]);
+      // The entrance comes first; poses 3, 5, 8 and 9 are the ones that take blows.
+      const struck=[3,5,8,9].map(pose=>frames[kind][pose]);
+      for(const [image,tile] of [...entrance,...own]){
+        const a={image,tile};wanted.add(tile);
+        const ready=paint=>()=>{if(image.naturalWidth)paint();};
+        steps.push(ready(()=>cutout(a,RIM)),ready(()=>silhouette(a)));
+        if(struck.includes(tile))steps.push(ready(()=>cutout(a,FLASH)));
+      }
+    }
+    if(kinds.includes('dario')&&radioPose.naturalWidth){
+      const a={image:radioPose,tile:radioCell()};wanted.add(a.tile);steps.push(()=>cutout(a,RIM),()=>silhouette(a));
+    }
+    for(const store of [cutouts,silhouettes])for(const tile of store.keys())if(!wanted.has(tile))store.delete(tile);
+    return steps;
   }
   function shadows(){
     if(workCinematic)return;
@@ -219,7 +245,6 @@ window.rinconArena = (() => {
     ctx.save();ctx.imageSmoothingEnabled=true;
     ctx.globalAlpha*=alpha;
     if(ghost)ctx.globalCompositeOperation='source-over';
-    if(frame.concrete)ctx.filter='grayscale(1) contrast(.65) brightness(1.4)';
     if(!ghost && pose===11 && f.action==='roll'){
       const angle=actionProgress(f)*Math.PI*2*(f.rollDirection||frame.facing);
       const radius=Math.hypot(Math.sin(angle)*width/2,Math.cos(angle)*height/2);
@@ -236,12 +261,13 @@ window.rinconArena = (() => {
     if(ghost)ctx.drawImage(silhouette(a),offset,-height,width,height);
     else{
       if(!frame.concrete&&!workCinematic){
-        const rim=cutout(a,'#ffdca0'),base=ctx.globalAlpha;ctx.globalAlpha=base*.75;
+        const rim=cutout(a,RIM),base=ctx.globalAlpha;ctx.globalAlpha=base*.75;
         ctx.drawImage(rim,offset-1.7,-height-1.5,width,height);ctx.drawImage(rim,offset+1.1,-height-1.5,width,height);ctx.globalAlpha=base;
       }
-      ctx.drawImage(image,...tile,offset,-height,width,height);
+      if(frame.concrete)ctx.drawImage(cutout(a,'stone'),offset,-height,width,height);
+      else ctx.drawImage(image,...tile,offset,-height,width,height);
       if(frame.shade){ctx.globalAlpha*=.86;ctx.drawImage(cutout(a,frame.shade),offset,-height,width,height);}
-      else if(frame.flash>0){ctx.globalAlpha*=.42*frame.flash;ctx.drawImage(cutout(a,'#fff3d6'),offset,-height,width,height);}
+      else if(frame.flash>0){ctx.globalAlpha*=.42*frame.flash;ctx.drawImage(cutout(a,frame.concrete?'#ffffff':FLASH),offset,-height,width,height);}
     }
     ctx.restore();
     return true;
@@ -543,7 +569,7 @@ window.rinconArena = (() => {
       }
       ctx.restore();
     }
-    return {prop,debris,chainAttack,throwChain,wrapChain,cable,block,burst,cigarette,flame,glow};
+    return {linkSkin,prop,debris,chainAttack,throwChain,wrapChain,cable,block,burst,cigarette,flame,glow};
   }
   const iconProps={
     dario:['personnelBus','regionalPlane'],angel:['load','hook'],primitivo:['forklift','container'],
@@ -583,18 +609,21 @@ window.rinconArena = (() => {
         c.style.cssText='width:100%;height:100%;object-fit:contain;filter:drop-shadow(2px 3px 1px #000b)';
         img.replaceWith(c);
       };
-      const sheet=key&&images[lookup[key][0]];
-      if(sheet&&!sheet.complete)sheet.addEventListener('load',paint,{once:true});
-      else paint();
+      const name=key&&lookup[key][0],sheet=images[name];
+      const show=()=>artwork.prepare(sheet,frames[name]).then(paint);
+      if(!sheet)paint();
+      else if(!sheet.complete)sheet.addEventListener('load',show,{once:true});
+      else show();
     });
   }
-  function warmFighters(kinds){
-    const names=new Set(['crowd']);
-    for(const k of kinds)if(images[k]){
-      names.add(k);
-      names.add(lookup[k][0]);
-    }
-    for(const name of names)images[name].decode?.().catch(()=>{});
+  // Every picture a fight between these two can ask for, with its tiles.
+  function pictures(kinds){
+    const names=new Set(['props0','props1','props2']);
+    for(const k of kinds)if(images[k]){names.add(k);names.add(lookup[k][0]);}
+    const list=[...names].map(name=>[images[name],frames[name]]);
+    if(!softCrowd)list.push([images.crowd]);
+    if(kinds.includes('dario'))list.push([radioPose]);
+    return list;
   }
   // Drawn height of the standing sprite, for moves that carry a whole body.
   const bodyHeight=kind=>guardPixels[kind]?guardPixels[kind]*stats[kind].size*FIGHTER_SCALE/270:0;
@@ -608,6 +637,6 @@ window.rinconArena = (() => {
     if(!lookup[key])return null;
     const [sheet,index]=lookup[key],image=images[sheet];return image?.naturalWidth?{image,tile:frames[sheet][index]}:null;
   }
-  const api={hand,grip,cut,still,bodyHeight,draw,scene,shadows,camera,zoom,createPainter,icons,trailPose,warmFighters};
+  const api={hand,grip,cut,still,bodyHeight,draw,scene,shadows,camera,zoom,createPainter,icons,trailPose,pictures,preparations};
   return api;
 })();

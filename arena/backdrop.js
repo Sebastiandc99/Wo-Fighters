@@ -33,6 +33,9 @@ const backdrop = (() => {
   function index(){if(chosen.stage!==stageChoice)return 0;return loaded(picture(stageChoice,chosen.index))?chosen.index:0;}
   const image=()=>picture(stageChoice,index());
 
+  // What the current fight shows, and what it shows until that arrives.
+  const pictures=()=>[...new Set([image(),picture(stageChoice,chosen.stage===stageChoice?chosen.index:0)])].map(p=>[p]);
+
   let clock=0,last=0,t=0,tone=null,toned=new Map(),toneKey='';
   // Objects, tinted with the light of the arena.
   function skin(name,far){
@@ -312,5 +315,5 @@ const backdrop = (() => {
     if(stageChoice==='planta'&&n===2){ctx.save();ctx.translate(80,0);rain(few(26),.26,1.7);ctx.restore();}
     if(stageChoice==='generadores'&&n===1){ctx.save();ctx.fillStyle='#f0cf9c';for(let i=0;i<few(26);i++){const v=520+rnd(i)*420,x=((rnd(i,1)*1200+t*v)%1200)-120,y=130+rnd(i,2)*380+Math.sin(t*2+i)*8;ctx.globalAlpha=.16+.14*rnd(i,3);ctx.fillRect(x,y,26+rnd(i,4)*52,1.3);}ctx.restore();}
   }
-  return {AMBIENTS,upcoming,begin,force,index,image,draw,front};
+  return {AMBIENTS,upcoming,begin,force,index,image,pictures,draw,front};
 })();

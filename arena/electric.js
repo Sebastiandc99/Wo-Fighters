@@ -26,12 +26,19 @@ const electricity = (() => {
     for(const [scale,color,alpha] of [[9,'#1b3dff',.055],[4.6,'#2f7dff',.12],[2.1,'#6cc4ff',.34]]){
       g.strokeStyle=color;g.globalAlpha=alpha*power;g.lineWidth=width*scale;trace(g,points);g.stroke();
     }
-    const last=points.length-1,stride=last>40?2:1;
-    g.strokeStyle='#f6fdff';
+    // Pieces of nearly the same depth are painted in one go: a storm has thousands.
+    const last=points.length-1,stride=last>40?2:1,layers=new Map();
     for(let i=0;i<last;i+=stride){
-      const a=points[i],b=points[Math.min(last,i+stride)],depth=Math.max(.45,Math.min(1.7,1+a[2]/70)),thin=taper?1-i/last*.8:1;
-      g.globalAlpha=Math.min(1,power*(.55+.45*depth));g.lineWidth=Math.max(.7,width*.62*depth*thin);
-      g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();
+      const a=points[i],b=points[Math.min(last,i+stride)],depth=Math.round(Math.max(.45,Math.min(1.7,1+a[2]/70))*10)/10;
+      const thin=taper?1-Math.round(i/last*5)/5*.8:1,key=depth*100+thin;
+      let layer=layers.get(key);if(!layer)layers.set(key,layer={depth,thin,pieces:[]});
+      layer.pieces.push(a,b);
+    }
+    g.strokeStyle='#f6fdff';
+    for(const {depth,thin,pieces} of layers.values()){
+      g.globalAlpha=Math.min(1,power*(.55+.45*depth));g.lineWidth=Math.max(.7,width*.62*depth*thin);g.beginPath();
+      for(let i=0;i<pieces.length;i+=2){g.moveTo(pieces[i][0],pieces[i][1]);g.lineTo(pieces[i+1][0],pieces[i+1][1]);}
+      g.stroke();
     }
   }
   function branches(g,points,width,power,random,level){

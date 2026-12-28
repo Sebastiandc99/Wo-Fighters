@@ -26,6 +26,7 @@ let electricRasterPixels = 0;
 const ELECTRIC_CACHE_PIXELS = 1024 * 1024;
 const superAuras = new Map();
 let renderWarmQueue = [];
+let hiddenScenePainted = false;
 const comboDamageFormat = new Intl.NumberFormat("es-AR", {maximumFractionDigits:1});
 
 let online = null;
@@ -84,10 +85,10 @@ const assets = {
   cornerCameo: loadImage("assets/corner-cameo-v1.webp"),
   dario: edition ? null : loadImage("assets/dario-atlas-v1.webp"),
   darioRoll: edition ? null : loadImage("assets/dario-roll-v2.webp"),
-  personnelBus: loadImage("assets/dario-bus-v1.webp"),
-  regionalPlane: loadImage("assets/dario-plane-v1.webp"),
+  personnelBus: edition ? null : loadImage("assets/dario-bus-v1.webp"),
+  regionalPlane: edition ? null : loadImage("assets/dario-plane-v1.webp"),
   matias: edition ? null : loadImage("assets/matias-atlas-v2.png"),
-  matiasLizards: loadImage("assets/matias-lizards-v1.webp"),
+  matiasLizards: edition ? null : loadImage("assets/matias-lizards-v1.webp"),
   german: edition ? null : loadImage("assets/german-atlas-v1.webp"),
   germanSignals: edition ? null : loadImage("assets/german-signals-v1.webp"),
   primitivoIntro: edition ? null : loadImage("assets/primitivo-intro-v1.webp"),
@@ -101,26 +102,38 @@ const assets = {
   workerGuards: edition ? null : loadImage("assets/worker-guards-v1.webp"),
   gabriel: edition ? null : loadImage("assets/gabriel-atlas-v1.webp"),
   linares: edition ? null : loadImage("assets/linares-atlas-v1.webp"),
-  transformer: loadImage("assets/linares-transformer-v1.webp"),
+  transformer: edition ? null : loadImage("assets/linares-transformer-v1.webp"),
   angelSignals: edition ? null : loadImage("assets/angel-signals-v1.webp"),
   angelLowerLoad: edition ? null : loadImage("assets/angel-lowerload-v1.webp"),
   tren: edition ? null : loadImage("assets/tren-atlas-v2.webp"),
   peluche: edition ? null : loadImage("assets/peluche-atlas-v2.webp"),
   pelucheSpecial: edition ? null : loadImage("assets/peluche-special-v2.webp"),
-  concrete: loadImage("assets/concrete-v1.webp"),
-  concreteSplash: loadImage("assets/concrete-splash-v1.webp"),
-  concreteHose: loadImage("assets/concrete-hose-v1.webp"),
-  concreteShell: loadImage("assets/concrete-shell-v1.webp"),
-  forklift: loadImage("assets/forklift-v4.webp"),
-  container: loadImage("assets/container-v4.webp"),
-  hook: loadImage("assets/hook-v4.webp"),
-  load: loadImage("assets/load-v4.webp"),
+  concrete: edition ? null : loadImage("assets/concrete-v1.webp"),
+  concreteSplash: edition ? null : loadImage("assets/concrete-splash-v1.webp"),
+  concreteHose: edition ? null : loadImage("assets/concrete-hose-v1.webp"),
+  concreteShell: edition ? null : loadImage("assets/concrete-shell-v1.webp"),
+  forklift: edition ? null : loadImage("assets/forklift-v4.webp"),
+  container: edition ? null : loadImage("assets/container-v4.webp"),
+  hook: edition ? null : loadImage("assets/hook-v4.webp"),
+  load: edition ? null : loadImage("assets/load-v4.webp"),
   angel: edition ? null : loadImage("assets/angel-atlas-v3.webp"),
   primitivo: edition ? null : loadImage("assets/primitivo-atlas-v4.webp")
 };
 // Keep artwork for legacy matches, but load it only when a legacy fighter uses it.
 for (const [key, src] of Object.entries({
   ...(edition ? {
+  "personnelBus": "assets/dario-bus-v1.webp",
+  "regionalPlane": "assets/dario-plane-v1.webp",
+  "matiasLizards": "assets/matias-lizards-v1.webp",
+  "transformer": "assets/linares-transformer-v1.webp",
+  "concrete": "assets/concrete-v1.webp",
+  "concreteSplash": "assets/concrete-splash-v1.webp",
+  "concreteHose": "assets/concrete-hose-v1.webp",
+  "concreteShell": "assets/concrete-shell-v1.webp",
+  "forklift": "assets/forklift-v4.webp",
+  "container": "assets/container-v4.webp",
+  "hook": "assets/hook-v4.webp",
+  "load": "assets/load-v4.webp",
   "dario": "assets/dario-atlas-v1.webp",
   "darioRoll": "assets/dario-roll-v2.webp",
   "matias": "assets/matias-atlas-v2.png",
@@ -782,14 +795,30 @@ function openSelection() {
   sfx("start");
 }
 
-// Prepare only the selected arena while the player is still in the menus.
+// Unpack every picture of the next fight while the player is still in the menus,
+// away from the thread that moves the game, and let go of the previous rival's.
+function warmArtwork(kinds, extra=[]) {
+  if(!edition)return Promise.resolve();
+  const known=kinds.filter(kind=>stats[kind]);
+  return artwork.keep([...edition.pictures(known),[workshop.sheet,Object.values(workshop.frames)],
+    ...versusCard.pictures(known),...known.filter(kind=>towerPortraits[kind]).map(kind=>[towerPortraits[kind]]),
+    [assets.cornerCameo],...extra]);
+}
+const towerPictures=()=>[[towerArtwork],...Object.values(towerPortraits).map(image=>[image])];
+function warmNextFight() {
+  if(!edition)return Promise.resolve();
+  const rival=campaign ? campaign.opponents[campaign.index] : gameMode==="versus" ? opponentChoice : null;
+  return warmArtwork([playerChoice,rival],[[backdrop.upcoming(stageChoice).image],...(gameMode==="solo"?towerPictures():[])]);
+}
 // A stale decode must never evict the current fight's background.
 function warmArena(key){
-  const image=edition?backdrop.upcoming(key).image:stageImages[key];
-  if(!edition || !image?.decode)return;
-  image.decode().then(()=>{
+  if(!edition)return;
+  const image=backdrop.upcoming(key).image;
+  if(!image?.decode)return;
+  const unpacked=artwork.supported?warmNextFight():image.decode();
+  unpacked.then(()=>{
     const prepare=()=>{
-      if(key===stageChoice && (state==="stage"||state==="tower"))prepareStageRaster(image);
+      if(key===stageChoice && image.naturalWidth && (state==="stage"||state==="tower"))prepareStageRaster(image);
     };
     if(window.requestIdleCallback)window.requestIdleCallback(prepare,{timeout:250});
     else requestAnimationFrame(prepare);
@@ -816,7 +845,6 @@ function openStageSelection() {
   selectMusic("selection");
   clearHeld();
   showScreen(ui.stageScreen);
-  edition?.warmFighters([playerChoice,gameMode==="versus"?opponentChoice:null]);
   document.getElementById("stageFighter").textContent = stats[playerChoice].name + (gameMode === "versus" ? " VS " + stats[opponentChoice].name : " · TORNEO DE " + (roster.length-1) + ((roster.length-1)===1 ? " RIVAL" : " RIVALES"));
   if(gameMode==="training")document.getElementById("stageFighter").textContent=stats[playerChoice].name+" · ENTRENAMIENTO";
   chooseStage(firstStage || stageChoice, false);
@@ -895,7 +923,7 @@ function showTournamentTower(champion=false) {
   document.getElementById("towerAnnouncement").textContent=(champion?"CAMPEÓN DEL TORNEO: "+stats[playerChoice].name:
     (tower.final?"COMBATE FINAL. ":"PRÓXIMO COMBATE. ")+stats[playerChoice].name+" contra "+stats[campaign.opponents[campaign.index]].name)+". "+names.join(". ");
   showScreen(ui.towerScreen);
-  if(!champion)edition?.warmFighters([playerChoice,campaign.opponents[campaign.index]]);
+  if(edition){if(champion)artwork.keep(towerPictures());else warmArena(stageChoice);}
   selectMusic("tower");
   drawTournamentTower();
 }
@@ -945,7 +973,7 @@ function towerText(text,x,y,size,color="#fff1c2",align="left",maxWidth) {
 
 function towerPortrait(kind,x,y,w,h) {
   const img=towerPortraits[kind];
-  if(!img?.complete || !img.naturalWidth)return;
+  if(!img?.complete || !img.naturalWidth || edition&&artwork.waiting(img))return;
   const iw=img.naturalWidth,ih=img.naturalHeight||iw;
   // Fit the taller side profiles without stretching the face or cutting off headgear.
   if(edition && ih>iw){
@@ -991,7 +1019,7 @@ function drawTournamentTower() {
   c.save();c.beginPath();c.rect(0,0,960,540);c.clip();
   // The tower uses the entire viewport and stays centered throughout the camera path.
   c.translate(480,270);c.scale(cam.zoom,cam.zoom);c.translate(-512,-cam.y);
-  if(towerArtwork.complete&&towerArtwork.naturalWidth)c.drawImage(towerArtwork,0,0,1024,1536);
+  if(towerArtwork.complete&&towerArtwork.naturalWidth){if(!edition||!artwork.waiting(towerArtwork))c.drawImage(towerArtwork,0,0,1024,1536);}
   else {
     c.fillStyle="#0c1a31";c.fillRect(0,0,1024,1536);
     c.fillStyle="#b68a28";c.fillRect(328,150,20,1120);c.fillRect(677,150,20,1120);
@@ -1045,7 +1073,6 @@ function nextOpponent() {
   // Every rival waits in the next arena; a retry against the same one stays put.
   if(edition){firstStage ||= stageChoice;stageChoice=stageRoster[(stageRoster.indexOf(stageChoice)+1)%stageRoster.length];}
   showTournamentTower();
-  if(edition)warmArena(stageChoice);
 }
 let continueChoice=0;
 function chooseContinue(choice){
@@ -2203,6 +2230,7 @@ function finishRound(winner, reason) {
         if(campaign.completed)addScore(player,10000);
       }else campaign.continuePending=campaign.extraLives>0;
       match.recordSlot=0;
+      if(edition)for(const [image] of towerPictures())artwork.prepare(image); // the tower comes next
     }
     stopMusic();
   }
@@ -2632,7 +2660,12 @@ function prepareFightRendering() {
   for(const key of poseBlendSurfaces.keys())if(!kinds.has(key))poseBlendSurfaces.delete(key);
   for(const key of concreteSprites.keys())if(![...kinds].some(kind=>key.startsWith(kind+":")))concreteSprites.delete(key);
   electricRasters.clear();electricRasterPixels=0;
-  renderWarmQueue=[];
+  renderWarmQueue=[];hiddenScenePainted=false;
+  if(edition){
+    warmArtwork([...kinds],backdrop.pictures());
+    renderWarmQueue=[()=>{const image=backdrop.image();if(image.naturalWidth)prepareStageRaster(image);},...edition.preparations([...kinds]),
+      ...superShow.preparations([...kinds]),...craft.preparations(),...(kinds.has("german")?[()=>edition.linkSkin(false),()=>edition.linkSkin(true)]:[])];
+  }
   if(mobileRendering && !edition)for(const kind of kinds)if(roster.includes(kind)) {
     const poses=[...new Set([...Object.values(POSES[kind]),...Array.from({length:15},(_,i)=>i),16,17,
       ...(["angel","linares","gabriel"].includes(kind)?[19]:[]),...(ROUND_TAUNTS[kind]?[20,21]:[]),...(kind==="german"?[19,20,21]:[]),...(kind==="fernando"?[24,25,26,27,28,29]:[]),...(kind==="dario"?[20,21,22,23]:[])])];
@@ -2643,12 +2676,22 @@ function prepareFightRendering() {
 function warmRenderFrame() {
   // One small pose per presentation frame avoids a first-use hitch during a strike.
   if(state!=="intro" || !renderWarmQueue.length)return;
+  if(edition){if(!artwork.pending())for(const step of renderWarmQueue.splice(0,2))step();return;}
   const frame=renderWarmQueue.shift();
   if(!spriteFrame(frame))renderWarmQueue.push(frame);
 }
 
 function draw() {
   ctx.setTransform(drawingScale, 0, 0, drawingScale, 0, 0);
+  if(edition&&state==="intro"&&versusCard.covers(vsTime)){
+    // The scene behind the card is painted only once, to have it all at hand.
+    if(!hiddenScenePainted&&!renderWarmQueue.length&&!artwork.pending()){hiddenScenePainted=true;drawFight();}
+    ctx.setTransform(drawingScale, 0, 0, drawingScale, 0, 0);
+    versusCard.draw(versusCard.LENGTH-vsTime);return;
+  }
+  drawFight();
+}
+function drawFight() {
   const shakeX = screenShake ? (Math.random() - .5) * screenShake : 0;
   const shakeY = screenShake ? (Math.random() - .5) * screenShake * .55 : 0;
   const parallaxX = Math.sin(stageTime * .55) * 2;
@@ -3530,9 +3573,20 @@ function drawParticle(p) {
   ctx.restore();
 }
 
+// Energy refills all the time. Animating every crumb made phones lay out and
+// repaint the whole marker on every frame of the fight: there the refill moves in
+// steps of 1% (two pixels) and only a gain or an expense of energy slides.
+const shownPower=new WeakMap();
+function showPower(node,power) {
+  const value=mobileRendering?Math.floor(power):power;
+  if(shownPower.get(node)===value)return;
+  if(mobileRendering)hudValue(node.style,"transition",Math.abs(value-(shownPower.get(node)??value))>2?"":"none");
+  shownPower.set(node,value);node.style.width=`${value}%`;
+}
 function updateHud() {
   if (!player || !cpu) return;
-  for(const [node,value] of [[ui.leftHealth,player.health],[ui.rightHealth,cpu.health],[ui.leftPower,player.power],[ui.rightPower,cpu.power]])hudValue(node.style,"width",`${value}%`);
+  for(const [node,value] of [[ui.leftHealth,player.health],[ui.rightHealth,cpu.health]])hudValue(node.style,"width",`${value}%`);
+  showPower(ui.leftPower,player.power);showPower(ui.rightPower,cpu.power);
   hudValue(ui.timer,"textContent",String(Math.ceil(roundTime)).padStart(2,"0"));
   hudValue(hudNodes.leftScore,"textContent",String(match.scores?.[0]||0).padStart(6,"0"));
   hudValue(hudNodes.rightScore,"textContent",String(match.scores?.[1]||0).padStart(6,"0"));
@@ -3625,9 +3679,26 @@ function advanceGameClock(now) {
   }
 }
 
+// Screens of 120 Hz or more ask for twice the frames. A phone that cannot keep up
+// alternates short and long ones, which looks slower than an even 60 per second:
+// after missing a tenth of them it settles for every other frame.
+const pace={last:0,painted:0,quick:0,late:0,even:false};
+function skipsFrame(now) {
+  if(!mobileRendering)return false;
+  const gap=now-pace.last;pace.last=now;
+  if(pace.even)return now-pace.painted<10;
+  if(gap>0&&gap<10)pace.quick++;else if(gap<60)pace.late++;
+  if(pace.quick+pace.late>=240){
+    pace.even=pace.quick>60&&pace.late>24;
+    pace.quick=pace.late=0;
+  }
+  return false;
+}
 let lastHudUpdate = -Infinity;
 let lastHudState = null;
 function loop(now) {
+  if(skipsFrame(now)){requestAnimationFrame(loop);return;}
+  pace.painted=now;
   advanceGameClock(now);
   renderAlpha = online?.guest ? Math.min(1, (performance.now()-online.lastFrame)/online.renderInterval) : state === "paused" ? 1 : accumulator / (mobileRendering ? STEP * 2 : STEP);
   if(state === "tower") {
@@ -4848,7 +4919,7 @@ function drawFlightCinematic(c) {
     const ox=c.originX-cameraX;
     for(let i=0;i<3;i++){ctx.strokeStyle=`rgba(153,213,255,${.65-i*.15})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(ox+c.direction*28,FLOOR-164,14+i*9+Math.sin(t*19)*2,-1.1,1.1);ctx.stroke();}
   }
-  const plane=flightPlaneFrame(c),image=assets.regionalPlane;
+  const plane=flightPlaneFrame(c);
   if(plane && edition?.prop('regionalPlane',plane.x,plane.y,plane.width,plane.angle,c.direction,plane.alpha,.5)){
     ctx.save();ctx.globalAlpha=plane.alpha;ctx.translate(plane.x,plane.y);ctx.rotate(plane.angle);ctx.scale(c.direction,1);
     ctx.strokeStyle='rgba(230,245,255,.65)';ctx.lineWidth=2;
@@ -4856,7 +4927,8 @@ function drawFlightCinematic(c) {
       ctx.beginPath();ctx.ellipse(plane.width*offset,plane.width*.012,plane.width*.015,plane.width*(.096+.009*Math.sin(t*105)),0,0,Math.PI*2);ctx.stroke();
     }
     ctx.restore();
-  }else if(plane && image.complete && image.naturalWidth) {
+  }else if(plane && assets.regionalPlane.complete && assets.regionalPlane.naturalWidth) {
+    const image=assets.regionalPlane;
     ctx.save();ctx.globalAlpha=plane.alpha;ctx.translate(plane.x,plane.y);ctx.rotate(plane.angle);ctx.scale(c.direction,1);ctx.imageSmoothingEnabled=false;
     const h=plane.width*image.naturalHeight/image.naturalWidth;
     ctx.drawImage(image,-plane.width/2,-h/2,plane.width,h);
