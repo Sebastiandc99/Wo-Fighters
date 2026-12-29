@@ -22,7 +22,7 @@ const fatality = (() => {
     // Centre the scene: enough floor on both sides for blood and props.
     // `room` asks for more of it behind the rival: both slide there while the scene opens.
     const room=sceneOf(s).room||190,was=t.x;t.x=Math.max(FIGHTER_LEFT+(d<0?room:190),Math.min(FIGHTER_RIGHT-(d>0?room:190),t.x));o.x=Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,t.x-d*200));
-    o.facing=d;s.x=t.x;s.home=o.x;s.slide=sceneOf(s).room?{x:s.x,home:s.home,by:was-t.x}:null;t.y=o.y=FLOOR;t.vy=o.vy=0;t.grounded=o.grounded=true;startCombatSound('fatalStart');
+    o.facing=d;s.x=t.x;s.home=o.x;s.slide=sceneOf(s).room?{x:s.x,home:s.home,by:was-t.x}:null;t.y=o.y=FLOOR;t.vy=o.vy=0;t.grounded=o.grounded=true;startCombatSound('fatalStart');s.music=startCombatSound('fatalBed');
   }
   function update(s,dt){
     // A heavy blow stops the scene's clock for an instant; the blood creeps on.
@@ -31,7 +31,8 @@ const fatality = (() => {
     if(s.slide){const by=s.slide.by*(1-ease(t,-LEAD,LEAD));s.x=s.slide.x+by;s.home=s.slide.home+by;if(t>=0)s.slide=null;}
     scene.move?.(s,t);
     scene.update(s,t,{dt,once:(at,fn)=>{if(t>=at&&t-dt<at)fn();},flow:(rate,fn)=>{for(let n=rate*dt;n>0;n--)if(Math.random()<n)fn();}});
-    if(t>=s.length-1.75&&t-dt<s.length-1.75)startCombatSound('fatalTitle');
+    // The music runs under the scene and its last chord falls with the title.
+    if(t>=s.length-1.75&&t-dt<s.length-1.75){startCombatSound('fatalTitle');stopCombatSound(s.music);s.music=null;startCombatSound('fatalEnd');}
     settle(s,dt);step(dt);if(t>=s.length)s.phase='done';
   }
   const clock=s=>s.phase==='done'?s.length+resultElapsed:s.age,acting=s=>s.phase==='act'||s.phase==='done';
@@ -102,6 +103,6 @@ const fatality = (() => {
     }
     ctx.restore();
   }
-  const cues=k=>['finishHush','finishHim','terminalo','fatalStart','fatalTitle','goreSplat','goreCrush','superCrush','powerHit',...fatalScenes[k].cues,...shortScenes[k].cues];
+  const cues=k=>['finishHush','finishHim','terminalo','fatalStart','fatalTitle','fatalBed','fatalEnd','goreSplat','goreCrush','superCrush','powerHit',...fatalScenes[k].cues,...shortScenes[k].cues];
   return {FREEZE,SLAM,OPEN,WAIT,begin,start,update,settle:step,ownerPose,camera,drawBack,drawFront,drawOverlay,cues,reset,setBlood,get blood(){return gore.blood;}};
 })();

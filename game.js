@@ -512,7 +512,7 @@ if(edition)for(const [name,volume] of [["barrierPush",.9],["barrierHit",1]])COMB
 // (scripts/build-gore-audio.py, scripts/build-power-audio.py). A list of files
 // is the same action recorded several ways: they take turns, so no blow repeats.
 if(edition)for(const [name,volume,files] of [
-  ["finishHush",1.1,"finishHush-v2"],["finishHim",1.1,"finishHim-v2"],["fatalStart",1.2,"fatalStart-v2"],["fatalTitle",1.2,"fatalTitle-v2"],
+  ["finishHush",1.1,"finishHush-v2"],["finishHim",1.1,"finishHim-v2"],["fatalStart",1.2,"fatalStart-v2"],["fatalTitle",1.2,"fatalTitle-v2"],["fatalBed",1.45,"fatalBed-v1"],["fatalEnd",1.25,"fatalEnd-v1"],
   ["goreSplat",1.15,"goreSplat-a-v2 goreSplat-b-v2 goreSplat-c-v2"],["goreCrush",1.15,"goreCrush-a-v2 goreCrush-b-v2 goreCrush-c-v2"],
   ["goreSlice",1.2,"goreSlice-a-v2 goreSlice-b-v2"],["gorePeel",1.1,"gorePeel-a-v2 gorePeel-b-v2"],["goreBones",1,"goreBones-a-v2 goreBones-b-v2"],["goreCrunch",1.1,"goreCrunch-a-v2 goreCrunch-b-v2"],
   ["beastRoar",1,"beastRoar-v2"],["beastBurp",1.1,"beastBurp-v2"],["propeller",.8,"propeller-v2"],["glassSmash",1.1,"glassSmash-v1"],
@@ -2247,7 +2247,7 @@ function finishRound(winner, reason) {
   }
   resultElapsed = 0;
   stopRoundVoice();
-  stopAllCombatSounds();
+  stopAllCombatSounds(finisher?.phase === "done" ? "fatalEnd" : undefined);
   setPauseUI(false);
   clearHeld();
   ui.resultKicker.textContent = match.playerWins + " — " + match.cpuWins;
@@ -3962,7 +3962,7 @@ function stopCombatSound(voice, immediate = false) {
   combatSounds.delete(voice);
   const minAudible = voice.name === "cigarettes" ? .65 : ["critical", "crash"].includes(voice.name) ? .4 : voice.name === "water" ? .4 : voice.name === "dog" ? .5 : ["lightning", "voltaic", "cable", "meat", "flowers", "boomerang", "hockey", "whip"].includes(voice.name) ? .08 : 0;
   const heard = voice.audibleAt === null ? 0 : Math.max(0, (audioCtx?.currentTime ?? voice.elapsed) - voice.audibleAt);
-  if(voice.name==="residues" && !immediate && voice.source && !muted && state==="playing") {
+  if(["residues","fatalBed"].includes(voice.name) && !immediate && voice.source && !muted && state==="playing") {
     const now=audioCtx.currentTime ?? 0;
     soundTails.add(voice);
     voice.gain?.gain.setValueAtTime?.(voice.gain.gain.value,now);
@@ -3995,12 +3995,12 @@ function stopFighterSound(f) {
   f.attackSound = null;
 }
 
-function stopAllCombatSounds() {
+function stopAllCombatSounds(except) { // the last chord of a finisher rings over the result
   cornerCameo=null;cornerCameoCooldown=0;cornerCameoHits=0;cornerCameoShown=false;cornerCameoLayoutCache=null;
   stopKOAudio();
   stopSynthSounds();
   projectiles = projectiles.filter(p => p.style !== "boomerang");
-  for (const voice of [...combatSounds, ...soundTails]) stopCombatSound(voice, true);
+  for (const voice of [...combatSounds, ...soundTails]) if (!except || voice.name !== except) stopCombatSound(voice, true);
   fighters.forEach(f => { f.attackSound = null; f.mustacheAway = false; });
 }
 
@@ -4014,7 +4014,7 @@ function suspendCombatSounds(includeTails = true) {
 function syncCombatSounds() {
   if (hitStop > 0 || muted || !audioCtx || audioCtx.state !== "running") return;
   for (const voice of combatSounds) {
-    if(state !== "playing" && !([...BODY_FALLS,"fireScream","superFire","superThunder","superCrush","superTech","superToxic","arcBody","fatalTitle","goreBones","goreSplat"].includes(voice.name) && ["roundOver", "finished"].includes(state)) && !(voice.name==="versusGong" && state==="intro"))continue;
+    if(state !== "playing" && !([...BODY_FALLS,"fireScream","superFire","superThunder","superCrush","superTech","superToxic","arcBody","fatalTitle","fatalEnd","goreBones","goreSplat"].includes(voice.name) && ["roundOver", "finished"].includes(state)) && !(voice.name==="versusGong" && state==="intro"))continue;
     const cue = voice.take || COMBAT_AUDIO[voice.name];
     if (voice.source || !cue.buffer) continue;
     if (cue.loop === false && voice.elapsed >= Math.min(cue.end ?? cue.buffer.duration,cue.buffer.duration)-cue.start) continue;
