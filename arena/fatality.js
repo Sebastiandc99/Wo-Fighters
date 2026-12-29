@@ -20,13 +20,16 @@ const fatality = (() => {
     const o=s.owner,t=s.target;s.fatal=fatal;s.phase='act';s.age=-LEAD;s.length=sceneOf(s).length;s.H=bodyHeight(t);s.hold=0;s.springs={};ui.announcement.classList.remove('show');
     const d=s.dir=Math.sign(t.x-o.x)||o.facing;
     // Centre the scene: enough floor on both sides for blood and props.
-    t.x=Math.max(FIGHTER_LEFT+190,Math.min(FIGHTER_RIGHT-190,t.x));o.x=Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,t.x-d*200));
-    o.facing=d;s.x=t.x;s.home=o.x;t.y=o.y=FLOOR;t.vy=o.vy=0;t.grounded=o.grounded=true;startCombatSound('fatalStart');
+    // `room` asks for more of it behind the rival: both slide there while the scene opens.
+    const room=sceneOf(s).room||190,was=t.x;t.x=Math.max(FIGHTER_LEFT+(d<0?room:190),Math.min(FIGHTER_RIGHT-(d>0?room:190),t.x));o.x=Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,t.x-d*200));
+    o.facing=d;s.x=t.x;s.home=o.x;s.slide=sceneOf(s).room?{x:s.x,home:s.home,by:was-t.x}:null;t.y=o.y=FLOOR;t.vy=o.vy=0;t.grounded=o.grounded=true;startCombatSound('fatalStart');
   }
   function update(s,dt){
     // A heavy blow stops the scene's clock for an instant; the blood creeps on.
     if(s.hold>0){s.hold-=dt;s.age-=dt;step(dt*.10);return;}
-    const scene=sceneOf(s),t=s.age;scene.move?.(s,t);
+    const scene=sceneOf(s),t=s.age;
+    if(s.slide){const by=s.slide.by*(1-ease(t,-LEAD,LEAD));s.x=s.slide.x+by;s.home=s.slide.home+by;if(t>=0)s.slide=null;}
+    scene.move?.(s,t);
     scene.update(s,t,{dt,once:(at,fn)=>{if(t>=at&&t-dt<at)fn();},flow:(rate,fn)=>{for(let n=rate*dt;n>0;n--)if(Math.random()<n)fn();}});
     if(t>=s.length-1.75&&t-dt<s.length-1.75)startCombatSound('fatalTitle');
     settle(s,dt);step(dt);if(t>=s.length)s.phase='done';
