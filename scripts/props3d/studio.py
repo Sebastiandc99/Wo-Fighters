@@ -6,7 +6,7 @@ OUT=Path(os.environ.get('PROPS_OUT','props-renders')) # full-size renders, packe
 def reset(size=(512,512),samples=96,exposure=0,look='AgX - Punchy'):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s=bpy.context.scene;s.render.engine='CYCLES';s.cycles.device='CPU';s.cycles.samples=samples;s.cycles.use_denoising=True
-    s.cycles.max_bounces=6;s.render.film_transparent=True;s.render.resolution_x,s.render.resolution_y=size;s.render.resolution_percentage=100
+    s.cycles.max_bounces=6;s.render.film_transparent=True;s.render.resolution_x,s.render.resolution_y=size;s.render.resolution_percentage=int(os.environ.get('PROPS_SCALE',100)) # 50: quick look
     s.view_settings.view_transform='AgX';s.view_settings.look=look;s.view_settings.exposure=exposure
     s.render.image_settings.file_format='PNG';s.render.image_settings.color_mode='RGBA'
     w=bpy.data.worlds.new('w');s.world=w;w.use_nodes=True;n=w.node_tree.nodes;l=w.node_tree.links

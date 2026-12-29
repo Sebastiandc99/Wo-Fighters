@@ -34,6 +34,19 @@ write('tapeWrap-b-v1',mix(.5,(0,1,cut('cinta-2',0,.42,1.05)),(.05,.7,cut('desgar
 write('click-v1',mix(.22,(0,1,cut('llave',0,.2)),(.004,.5,cut('encendedor',.09,.06,1.3))),1.2,.05)
 write('bell-v1',mix(1.7,(0,1,cut('campana',0,1.7,1.5,fall=.6)),(0,.5,cut('campana',0,1.7,2.25,fall=.6))),1.1,.4)
 write('breaker-v1',mix(.55,(0,1,cut('enganche-2',0,.45,1.25)),(0,.8,cut('llave',0,.2,.8)),(.01,.6,cut('metal-anillo',.01,.4,1.1))))
+# The mixer truck backs in: two blasts of the horn, the engine under load, gravel
+# under the tyres; it brakes at .92 s and the air of the brakes escapes.
+write('mixerTruck-v1',mix(2.1,(0,.75,cut('bocina',0,.24,.8)),(.32,.8,cut('bocina',0,.3,.8)),(0,1,shape(cut('motor-ralenti',.2,2,.82,rise=.1,fall=.7),(0,.5),(.8,1),(1.0,.55),(2,.25))),(.1,.6,shape(cut('arrastre-grava',.1,1.1,.75,rise=.15,fall=.2),(0,.3),(.8,1),(1.05,.3))),
+  (.92,1,cut('golpe-metal-hondo',.06,.8,.8,fall=.3)),(.92,.8,cut('choque-chapa',.03,.7,.75,fall=.3)),(.92,.7,cut('enganche-1',0,.5,.85)),(1.0,.8,cut('vapor',.1,.95,1.05,fall=.4))),1.6,.3)
+# The drum turns with somebody inside: engine, stones and flesh rolling, and bones that
+# give way at .40, .80, 1.18 and 1.54 s, when the blades catch him.
+def tumble(n,every,g,v=1):return [(i*every,g*(.75+.25*((i*7)%4)/3),cut(('visceras','barro','arrastre-grava','escombro-3','pollo')[i%5],(.42,0,.3,.1,.02)[i%5]+.05*(i%3),every*2.1,v*(.75+.06*((i*5)%4)),rise=.04,fall=every)) for i in range(n)]
+write('mixerGrind-v1',mix(2.35,(0,.9,cut('motor-ralenti',.1,2.35,.68,rise=.05,fall=.3)),(0,.30,cut('arrastre-metal',.1,1.4,.55,rise=.2,fall=.4)),(1.0,.28,cut('arrastre-metal',0,1.3,.6,rise=.3,fall=.4)),*tumble(15,.145,.62),
+  *[(at,g,cut(n,a,.5,v,fall=.2)) for at,g,n,a,v in ((.40,1,'golpe-metal-hondo',.06,1.1),(.41,.9,'hueso-1',.08,.85),(.80,1,'chapa-3',.01,.8),(.81,.9,'hueso-2',.2,.8),(.84,.7,'melon-2',.03,.9),(1.18,1,'golpe-metal-hondo',.06,.95),(1.19,1,'hueso-3',.02,.7),(1.22,.8,'melon-3',0,.85),(1.54,1,'chapa-1',.01,.75),(1.55,1,'hueso-1',.08,.7),(1.58,.9,'corazon',.01,.85),(1.80,.6,'hueso-5',.18,.8),(1.98,.5,'hueso-6',0,.8))]),1.7,.25)
+# The drum runs backwards and lets it all go down the chute, stones and pieces included.
+write('mixerPour-v1',mix(2.3,(0,1,cut('enganche-2',0,.45,.85)),(0,.8,cut('metal-golpe',.05,.6,.8)),(0,.55,cut('motor-ralenti',.3,2.3,.75,rise=.05,fall=.6)),(.22,.45,cut('arrastre-grava',.2,1.9,.9,rise=.1,fall=.5)),
+  *[(.25+i*.17,.75-.03*i,cut(n,a,.42,v,rise=.03,fall=.16)) for i,(n,a,v) in enumerate((('volcado',0,.6),('visceras',.42,.7),('barro',0,.75),('chorro-1',.05,.75),('volcado-2',0,.6),('visceras',1.0,.65),('barro',.03,.65),('chorro-1',.62,.7),('volcado',.2,.6),('visceras',1.7,.7)))],
+  *[(at,.5,cut(n,.02,.25,v,fall=.1)) for at,n,v in ((.5,'hueso-3',.9),(.78,'piedra-2',.9),(1.05,'hueso-6',.8),(1.3,'piedra-3',.8),(1.52,'hueso-3',1.1))]),1.6,.4)
 
 # --- Shared by powers and fatalities -----------------------------------------
 write('meleeSwing-a-v2',mix(.24,(0,1,cut('golpe-aire-1',0,.21))),1.2,.05)
