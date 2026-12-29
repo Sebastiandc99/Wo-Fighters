@@ -136,7 +136,7 @@ Son grabaciones de Freesound, OpenGameArt, BigSoundBank y archive.org con licenc
 
 ## Música de las fatalities
 
-«Persecución» (`assets/wo-fatalBed-v1.mp3` y `assets/wo-fatalEnd-v1.mp3`) es una composición original hecha para el juego con `scripts/build-fatality-music.py`. La tocan los instrumentos grabados de **MuseScore_General**, con licencia MIT:
+«Persecución» (`assets/wo-fatalBed-v2.mp3` y `assets/wo-fatalEnd-v1.mp3`) es una composición original hecha para el juego con `scripts/build-fatality-music.py`. La tocan los instrumentos grabados de **MuseScore_General**, con licencia MIT:
 
 - Copyright © 2018-2021 S. Christian Collins
 - Copyright © 2014-2017 Michael Cowgill

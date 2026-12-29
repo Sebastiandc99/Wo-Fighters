@@ -222,19 +222,27 @@ test("every sound of both finishers exists and is loaded before the fight",()=>{
     assert.deepEqual([...missing],[],kind+(fatal?" fatality":" finisher"));
   }
 });
-test("the music of a finisher lasts as long as its scene and its last chord falls with the title",()=>{
+test("the music of a finisher runs from the deciding blow and its last chord falls with the title",()=>{
+  const open=kind=>{
+    const g=arena(kind,kind==="tren"?"angel":"tren",400,470);
+    g.run('var plays=[];let now=0;const play=startCombatSound;startCombatSound=(n,...a)=>{plays.push([n,now]);return play(n,...a);};const step=updateFinisher;updateFinisher=dt=>{now+=dt;return step(dt);};match.playerWins=1;cpu.health=1;attack(player,"punch")');
+    for(let i=0;i<60&&!g.run("!!finisher");i++)g.tick(1/60);
+    g.playing=n=>g.run(`[...combatSounds].filter(v=>v.name==="${n}").length`);g.at=n=>g.run("plays").filter(p=>p[0]===n).map(p=>p[1]);
+    assert.equal(g.playing("fatalBed"),1,kind);assert.ok(g.at("fatalBed")[0]<.05,kind);return g;
+  };
   for(const kind of KINDS)for(const fatal of [true,false]){
-    const g=arena(kind,kind==="tren"?"angel":"tren",400,470),what=kind+(fatal?" fatality":" finisher");
-    g.run('var plays=[];let now=0;const play=startCombatSound;startCombatSound=(n,...a)=>{plays.push([n,now]);return play(n,...a);};const step=updateFinisher;updateFinisher=dt=>{now+=dt;return step(dt);};match.playerWins=1;cpu.health=1;attack(player,"punch")');g.tick(3);
-    g.run(`held.down=${fatal};performAction("special");held.down=false`);
-    const playing=n=>g.run(`[...combatSounds].filter(v=>v.name==="${n}").length`);assert.equal(playing("fatalBed"),1,what);
-    for(let i=0;i<110&&g.run("state")==="playing";i++)g.tick(.1);
-    const at=n=>g.run("plays").filter(p=>p[0]===n).map(p=>p[1]);
-    assert.equal(at("fatalBed").length,1,what);assert.equal(at("fatalEnd").length,1,what);
-    assert.equal(at("fatalEnd")[0],at("fatalTitle")[0],what);assert.ok(at("fatalEnd")[0]-at("fatalBed")[0]<12,what+": the music runs out first");
-    assert.equal(playing("fatalBed"),0,what);assert.equal(playing("fatalEnd"),1,what+": the last chord is cut short");
-    g.run('startGame("angel","tren")');assert.equal(playing("fatalEnd"),0,what);
+    const g=open(kind),what=kind+(fatal?" fatality":" finisher");
+    // The slowest player: the option is taken when the time to choose runs out.
+    for(let i=0;i<900&&g.run("finisher.age<fatality.WAIT-.1");i++)g.tick(1/60);
+    g.run(`held.down=${fatal};performAction("special");held.down=false`);assert.equal(g.run("finisher.phase"),"act",what);assert.equal(g.playing("fatalBed"),1,what);
+    for(let i=0;i<150&&g.run("state")==="playing";i++)g.tick(.1);
+    assert.equal(g.at("fatalBed").length,1,what);assert.equal(g.at("fatalEnd").length,1,what);
+    assert.equal(g.at("fatalEnd")[0],g.at("fatalTitle")[0],what);assert.ok(g.at("fatalEnd")[0]<23.6,what+": the music runs out first");
+    assert.equal(g.playing("fatalBed"),0,what);assert.equal(g.playing("fatalEnd"),1,what+": the last chord is cut short");
+    g.run('startGame("angel","tren")');assert.equal(g.playing("fatalEnd"),0,what);
   }
+  const idle=open("angel");for(let i=0;i<150&&idle.run("state")==="playing";i++)idle.tick(.1);
+  assert.equal(idle.run("finisher"),null);assert.equal(idle.playing("fatalBed"),0);assert.equal(idle.playing("fatalEnd"),1);
 });
 test("fatalities sound with recordings only: every file is there, takes alternate, and loud blows together are limited",()=>{
   const fs=require("node:fs"),path=require("node:path"),g=arena("german","tren",400,470);
