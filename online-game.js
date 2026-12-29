@@ -55,7 +55,7 @@ function applyOnlineFrame(f){
   if(state==='paused'){stopRoundVoice();suspendCombatSounds();pauseMusic();clearHeld();}
   else if(state==='playing'){stopRoundVoice();syncMusic();}
   else if(state==='roundOver'||state==='finished'){
-   stopAllCombatSounds();stopRoundVoice();onlineVoices.clear();
+   stopAllCombatSounds('fatalEnd');stopRoundVoice();onlineVoices.clear();
    if(f.announcement==='K.O.'){koVoice={elapsed:0,waited:0,started:false,source:null,gain:null};loadKOAudio();syncKOAudio();}
    if(state==='finished')stopMusic();
   }
@@ -69,7 +69,7 @@ function updateOnlineGuest(dt){
  if(!['intro','playing','paused','roundOver','finished'].includes(state))return;
  if(state==='paused')return;
  advanceMusic(dt);advanceCombatSounds(dt);
- for(const [id,voice] of onlineVoices)if(voice.elapsed>3 || (voice.remoteStopAt && voice.elapsed>=voice.remoteStopAt)){stopCombatSound(voice,true);onlineVoices.delete(id);}
+ for(const [id,voice] of onlineVoices)if(voice.elapsed>(['fatalBed','fatalEnd'].includes(voice.name)?12:3) || (voice.remoteStopAt && voice.elapsed>=voice.remoteStopAt)){stopCombatSound(voice,true);onlineVoices.delete(id);}
  if(koVoice){koVoice.elapsed+=dt;if(koVoice.elapsed>=KO_AUDIO.duration)stopKOAudio();else syncKOAudio();}
 }
 function onlineSound(event){
