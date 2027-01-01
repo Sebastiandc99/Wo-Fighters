@@ -124,3 +124,24 @@ def text(word,size,at,mat,turn=(math.pi/2,0,0),depth=.01,font=None):
     o=bpy.data.objects.new('t',c);bpy.context.collection.objects.link(o);o.location=at;o.rotation_euler=turn;c.materials.append(mat.m);return o
 def shoot(name,s=None):
     s=s or bpy.context.scene;OUT.mkdir(parents=True,exist_ok=True);f=str((OUT/f'{name}.png').resolve());s.render.filepath=f;bpy.ops.render.render(write_still=True);return f
+def mesh(name,v,f,mat,smooth=True):
+    me=bpy.data.meshes.new(name);me.from_pydata(v,[],f);o=bpy.data.objects.new(name,me);bpy.context.collection.objects.link(o);return finish(o,mat,smooth)
+def attribute(o,values):
+    a=o.data.attributes.new('sym','FLOAT_VECTOR','POINT')
+    for q,v in zip(a.data,values):q.vector=v
+class Skin(Mat):
+    """Material that reads its noise from a stored coordinate, so the picture closes on itself."""
+    def __init__(self,name):
+        super().__init__(name);a=self.n.new('ShaderNodeAttribute');a.attribute_name='sym';self.a=a
+        class Sockets:outputs={'Object':a.outputs['Vector']}
+        self.c=Sockets
+def crusted(m,paint,scale=1.5,rear=True):
+    # Concrete that dried on it, thicker towards the mouth, over scratched paint and rust.
+    big=m.noise(scale,10,.70);fine=m.noise(scale*7,9,.74);speck=m.noise(scale*16,6,.7)
+    dirt=m.ramp(big,(.40,0.),(.72,.75));col=m.mix(dirt,paint,tuple(c*.42+.03 for c in paint))
+    rust=m.math('MULTIPLY',m.ramp(fine,(.60,0.),(.66,1.)),m.ramp(big,(.45,0.),(.60,1.)));col=m.mix(rust,col,m.mix(m.ramp(speck,(.4,0.),(.6,1.)),(.09,.030,.012),(.30,.11,.04)))
+    q=fine
+    if rear:
+        x=m.n.new('ShaderNodeSeparateXYZ');m.l.new(m.c.outputs['Object'],x.inputs[0]);q=m.math('ADD',fine,m.math('MULTIPLY',m.math('ADD',x.outputs['X'],.6),-.13))
+    crust=m.ramp(q,(.60,0.),(.635,1.));col=m.mix(crust,col,m.mix(m.ramp(speck,(.35,0.),(.65,1.)),(.24,.23,.21),(.52,.51,.48)))
+    m.set(color=col,rough=m.mix(crust,m.ramp(big,(.3,.30),(.7,.62)),.95),coat=m.mix(crust,.3,0.));return m.bump(crust,.8,.03).bump(speck,.18,.012).bump(fine,.15,.02)

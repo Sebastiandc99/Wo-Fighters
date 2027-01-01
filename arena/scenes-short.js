@@ -2,8 +2,8 @@
 // The ten short finishers (power alone). Same engine and same format as the
 // fatalities of arena/scenes-fatal.js: owner, cam, update, back, draw, top.
 const shortScenes = (() => {
-  const {RED,clamp,ease,rnd,hash,within,spray,cloud,smoke,pool,splash,toss,remains,helmet,body,skin,outline,follow,spring,kick,track,pause,hit,shadow,walk,owner,rope,skeleton,collapse,shout,stamp,coils,crater}=gore;
-  const {say,last,count,nervous,TAU}=fatalScenes.tools;
+  const {RED,clamp,ease,rnd,hash,within,spray,cloud,smoke,pool,splash,toss,remains,helmet,figure,body,skin,outline,follow,spring,kick,track,pause,hit,shadow,walk,owner,rope,skeleton,collapse,shout,stamp,coils,crater}=gore;
+  const {say,last,count,nervous,TAU,cargo,bowel,streaks,upright}=fatalScenes.tools;
   const lit=paint=>{ctx.save();ctx.globalCompositeOperation='lighter';paint();ctx.restore();};
   // The body pressed flat on the floor, in perspective, head away from the owner.
   function flat(s,x,{thick=.36,sx=2,alpha=1}={}){
@@ -46,35 +46,119 @@ const shortScenes = (() => {
     }};
 
   // Primitivo ------------------------------------------------------------------
-  const BASH=[2.05,2.52,2.99],KNOCK=[.98,1.22,1.46,1.66];
-  const boxed=(s,t)=>{const n=count(BASH,t),since=t-last(BASH,t),w=[262,196,142,112],h=[1,1,.98,1.0],q=clamp(since/.09);return {w:n?lerp(w[n-1],w[n],q):w[0],h:n?lerp(h[n-1],h[n],q):1,n,since};};
-  const primitivo={name:'FRÁGIL',cues:['airFall','goreBones','woodBreak','woodHit'],length:5.8,
-    owner:t=>t<.62?12:t<1.62?0:t<1.95?walk(t,12):t<3.30?(BASH.some(v=>t>v-.12&&t<v+.17)?1:0):t<4?0:15,
-    move(s,t){const c=boxed(s,t),near=s.x-s.dir*(c.w/2+84);owner(s,t<1.6?s.home-s.dir*46*ease(t,.1,.4):lerp(s.home-s.dir*46,near,ease(t,1.6,.34))-s.dir*22*ease(t,3.3,.4));},
-    cam:(s,t)=>({zoom:track(t,[0,1.42],[.6,1.3],[1.7,1.36],[2.99,1.62],[3.9,1.42],[5,1.32]),x:s.x-s.dir*track(t,[0,90],[2,64],[3,60])}),
+  // He drives the forklift in himself: the forks take the rival by the waist, lift him,
+  // and close like shears. Then the wheels go over both halves, there and back.
+  const KL=108,REACH=92,AXLE=1.38*.788*KL,LIFTRUN=.48,STOP=1.62,UP=2.02,HIGH=2.86,PINCH=[3.14,3.50,3.88],SPLIT=3.88,FALLEN=4.34,AWAY=4.62,CHARGE=5.36,BACK=6.46,CLIMB=1.14,BELT=.50;
+  const wheelbase=(s,t)=>-track(t,[LIFTRUN,760],[1.34,150,'out'],[STOP,REACH],[AWAY,REACH],[AWAY+.56,246],[CHARGE,256],[CHARGE+.92,-210,'in'],[BACK-.12,-236,'out'],[BACK,-236],[BACK+.86,150],[BACK+1.16,176,'out']);
+  const axle=(s,t)=>s.x+s.dir*wheelbase(s,t); // front axle
+  const low=s=>s.H*BELT/KL+.02;
+  const raised=(s,t)=>track(t,[UP,low(s)],[HIGH,low(s)+CLIMB],[AWAY,low(s)+CLIMB],[AWAY+.60,.46],[BACK+.95,.46],[BACK+1.3,.95,'back']);
+  const gap=t=>track(t,[STOP-.02,.47],[STOP+.10,.27,'hit'],[PINCH[0]-.08,.27],[PINCH[0]+.04,.19,'hit'],[PINCH[1]-.08,.19],[PINCH[1]+.04,.11,'hit'],[PINCH[2]-.10,.11],[SPLIT,.015,'in'],[AWAY,.015],[AWAY+.5,.30]);
+  // The halves on the floor, from the cut outwards: legs towards him, chest away.
+  const LEGS=-64,CHEST=52;
+  // When the front (0) or the rear (1) axle goes over a point, on the way there.
+  const over=(at,rear)=>{const x=at+(rear?AXLE:0);let a=CHARGE,b=CHARGE+.92;for(let i=0;i<22;i++){const m=(a+b)/2;if(wheelbase(null,m)<x)a=m;else b=m;}return a;};
+  const PASS={legs:[over(LEGS,0),over(LEGS,1)],chest:[over(CHEST+26,0),over(CHEST+26,1)]},MASH=BACK+.42;
+  const pulp=(t,[a,b])=>1-.52*ease(t,a-.02,.07)-.20*ease(t,b-.02,.07)-.12*ease(t,MASH,.3);
+  // How much the remains lift a wheel.
+  const bump=(x,t)=>{const h=t<PASS.chest[1]?15:9;return h*(Math.exp(-(((x-LEGS)/30)**2))+1.15*Math.exp(-(((x-CHEST-30)/36)**2)));};
+  function pose(s,t){const x=wheelbase(s,t),on=t>CHARGE-.1,f=on?bump(x,t):0,r=on?bump(x-AXLE,t):0;return {x:axle(s,t),y:FLOOR+5-(f+r)/2-Math.sin(t*64)*.5,a:-s.dir*Math.atan2(f-r,AXLE)+s.dir*(spring(s,'pitch')*.0022)};}
+  function forklift(s,t,load){
+    const d=s.dir,p=pose(s,t),z=raised(s,t),g=gap(t),sag=spring(s,'sag')*.0016,o=s.owner,rolled=(wheelbase(s,t)+REACH),put=(name,at=[0,0,0])=>cargo(name,0,0,d,KL,{at,lift:true});
+    const turn=(r)=>{const n=Math.floor(-rolled/(r*KL)/(TAU/30));return ((n%5)+5)%5;};
+    ctx.fillStyle='rgba(0,0,0,.5)';ctx.beginPath();ctx.ellipse(p.x-d*52,FLOOR+9,128,15,0,0,TAU);ctx.fill();
+    ctx.save();ctx.translate(p.x-d*AXLE/2,p.y);ctx.rotate(p.a);ctx.translate(d*AXLE/2,0);
+    put('cabin');
+    // At the wheel, seen from the belt up; the hull hides the rest.
+    const [su,sv]=cargoArt.project(-.66,0,.93,true),drive=within(t,SPLIT+.1,AWAY)||t>BACK+1.2,lean=spring(s,'pitch')*.004;
+    figure(o.kind,d,d*su*KL,-sv*KL,{pose:drive?16:0,from:.40,to:1,pivot:.40,raw:false,turn:d*(.04-lean)+Math.sin(t*31)*.006});
+    put('chassis');put('tyre'+turn(.33),[0,-.50,.33]);{const [u,v]=cargoArt.project(REAR,-.47,.27,true);cargo('tyre'+turn(.27),d*u*KL,-v*KL,d,KL*.82);}
+    put('mast');put('inner',[0,0,(z-.1)*.5+sag]);put('carriage',[0,0,z+sag]);put('fork',[0,g,z+sag]);
+    load?.();
+    put('fork',[0,-g,z+sag]);
+    // What ran down the forks and the mast.
+    if(t>SPLIT&&gore.blood){const [u,v]=cargoArt.project(.66,-g,z+.05,true);streaks(mobileRendering?7:12,t-SPLIT,q=>[d*(u+.95*q)*KL,-(v-.13*q)*KL+2],34,80);const [mu,mv]=cargoArt.project(.56,-.5,z+.95,true);streaks(6,t-SPLIT-.05,q=>[d*(mu+.62*q)*KL,-(mv-.03+.06*q)*KL],60,90);}
+    ctx.restore();
+  }
+  const REAR=-1.38;
+  // A half lying on the floor, pressed flatter by every wheel that goes over it.
+  function half(s,t,from,to,x,turn,o={}){
+    const q=o.press??1;ctx.save();ctx.translate(x,FLOOR+6);ctx.scale(1+(1-q)*.26,q);body(s,0,o.rise??-34,{pose:3,from,to,pivot:from?from:to,turn,raw:false,...o});
+    const edge=from?from:to;if(gore.blood&&edge<1){ // torn flesh and the spine where the forks met
+      const [bx,bw]=outline(s.target,o.pose??3,edge),w=Math.max(17,bw);ctx.translate(0,o.rise??-34);ctx.rotate(turn);const out=from?1:-1;
+      workshop.draw('bone',bx,out*7,w*1.3,{angle:Math.PI/2+.15});for(const [u,k,a] of [[-.62,1.15,.2],[.58,1.2,-.25],[-.05,1.35,2.9]])workshop.draw(k>1.3?'meat1':u>0?'meat0':'meat2',bx+u*w,out*2,w*k,{angle:a});
+    }
+    ctx.restore();
+  }
+  const primitivo={name:'CARGA PESADA',cues:['forkLift','forkRun','forkSqueeze','forklift','goreBones','goreCrunch','gorePeel','goreSlice','meleeSwing'],length:8.9,room:330,yard:420,
+    rides:t=>t>.40,
+    owner:t=>t<.1?0:walk(t,14),
+    move(s,t){owner(s,t<.42?s.home-s.dir*250*ease(t,.06,.42):Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,s.x-s.dir*160)));s.owner.facing=t>.06&&t<.42?-s.dir:s.dir;},
+    cam:(s,t)=>({pan:true,zoom:track(t,[0,1.46],[.44,1.40],[1.2,1.14],[STOP,1.34],[UP,1.30],[HIGH,1.24],[PINCH[0],1.34],[SPLIT-.06,1.44],[SPLIT,1.52,'hit'],[AWAY,1.24],[CHARGE,1.16],[CHARGE+.5,1.34],[BACK,1.16],[BACK+.7,1.26],[8.3,1.20]),
+      x:s.x+s.dir*track(t,[0,0],[.40,30],[1.2,-70],[STOP,-20],[HIGH,-14],[SPLIT,-2],[AWAY,-10],[CHARGE,-60],[CHARGE+.5,10],[BACK-.1,60],[BACK+.8,-10],[8.3,-60]),
+      lift:track(t,[UP,0],[HIGH,70],[SPLIT,74],[FALLEN,10],[AWAY,0])}),
     update(s,t,{once,flow}){
-      once(.12,()=>say('airFall'));once(.60,()=>{screenShake=20;pause(s,.07);say('superCrush');say('woodHit');smoke(s.x,FLOOR-6,14,32,'#cdb894',34,140);addScar(s.x);});
-      KNOCK.forEach((v,i)=>once(v,()=>{say('woodHit');screenShake=6;kick(s,'rock',(i%2?1:-1)*16);if(i>1)spray(s.x+(i%2?-1:1)*126,FLOOR-10,12,i%2?Math.PI:0,.6,220,1);}));
-      BASH.forEach((v,i)=>once(v,()=>{const c=boxed(s,v);hit(s,s.x+s.dir*c.w*.4,FLOOR-54,1.2+i*.6,.10);say('superCrush');say('woodBreak');kick(s,'rock',s.dir*20);for(const d of [-1,1]){spray(s.x+d*c.w*.42,FLOOR-rnd(14,90),44+i*16,d>0?-.25:Math.PI+.25,.6,640,1.15);spray(s.x+d*c.w*.3,FLOOR-98,26,-Math.PI/2,.8,560,1.1);}smoke(s.x,FLOOR-6,6,26,'#cdb894',34,80);pool(s.x,80+i*44);if(i===2){splash(9,1.1);toss('boot',s.x-60,FLOOR-20,-230,-380);toss('boot',s.x+60,FLOOR-20,240,-420);}}));
-      if(within(t,2.05,3.9))flow(30,()=>spray(s.x+rnd(-54,54),FLOOR-6,1,Math.PI/2,2,60,1));
-      once(3.56,()=>{say('powerHit');screenShake=10;pause(s,.05);});
-      once(4.02,()=>{say('goreSplat');say('goreBones');screenShake=9;spray(s.x,FLOOR-104,130,-Math.PI/2,.55,780,1.2);toss('helmet',s.x,FLOOR-120,s.dir*80,-900,1.1,{bounce:.55});toss('skull',s.x,FLOOR-112,-s.dir*50,-640,1.1,{bounce:.5});for(let i=0;i<5;i++)toss('bone',s.x,FLOOR-108,rnd(-200,200),rnd(-640,-360));});
-      if(within(t,4.02,5.1))flow(70*(1-(t-4.02)/1.1),()=>spray(s.x+rnd(-10,10),FLOOR-102,2,-Math.PI/2,.3,460*(1-(t-4.02)/1.5),1.1));
+      const d=s.dir,x=axle(s,t),top=FLOOR-(raised(s,t)-.02)*KL;
+      once(.34,()=>say('forklift'));if(within(t,LIFTRUN,1.5)||within(t,CHARGE,CHARGE+.9)||within(t,BACK,BACK+.9))flow(26,()=>smoke(x-d*rnd(0,190),FLOOR-4,1,15,'#cdb894',22,20,.5,-d*40));
+      if(t>LIFTRUN)flow(7,()=>smoke(x-d*178,FLOOR-96,1,8,'#5d5a58',40,3,.45,-d*30));
+      once(STOP-.02,()=>{kick(s,'pitch',-60);say('goreSplat');say('powerHit');screenShake=9;pause(s,.05);});
+      once(UP-.06,()=>say('forkLift'));once(HIGH,()=>{kick(s,'sag',-60);screenShake=6;});
+      PINCH.slice(0,2).forEach((v,i)=>once(v,()=>{say('forkSqueeze');screenShake=8+i*4;pause(s,.05);kick(s,'sag',50);kick(s,'jerk',i?-9:9);for(const k of [-1,1])spray(s.x+k*16,top,30+i*26,k>0?-.35:Math.PI+.35,.9,360+i*120,1.05);cloud(s.x,top,2+i*2,26);pool(s.x,46+i*26);if(i)toss('meat1',s.x,top,d*90,-120,.8);}));
+      if(within(t,PINCH[0],SPLIT))flow(t<PINCH[1]?34:70,()=>spray(s.x+rnd(-22,22),top+4,2,Math.PI/2,.7,70,1.1));
+      once(SPLIT,()=>{hit(s,s.x,top,3.2,.18);say('goreSlice');say('goreCrunch');say('goreBones');spray(s.x,top,120,-Math.PI/2,1.2,680,1.3);for(const k of [-1,1])spray(s.x,top,90,k>0?0:Math.PI,.5,820,1.25);spray(s.x,top+6,90,Math.PI/2,1.3,260,1.3);cloud(s.x,top,12,44);splash(16,1.25);pool(s.x,150);for(let i=0;i<12;i++)toss(['meat0','meat1','bone','meat2'][i%4],s.x+rnd(-14,14),top+rnd(-8,14),rnd(-240,240),rnd(-320,60),rnd(.55,1.05));kick(s,'sag',-130);kick(s,'pitch',40);});
+      if(within(t,SPLIT,AWAY+.2))flow(50*(1-(t-SPLIT)/1.1),()=>spray(s.x+rnd(-50,40),top+8,2,Math.PI/2,.5,60,1.15));
+      once(FALLEN-.10,()=>{say('goreSplat');screenShake=8;spray(s.x-d*20,FLOOR-10,46,-Math.PI/2,2.8,300,1.1);dustBurst(s.x-d*30,FLOOR,8);});once(FALLEN,()=>{say('goreCrush');screenShake=10;spray(s.x+d*60,FLOOR-10,56,-Math.PI/2,2.8,330,1.1);pool(s.x+d*60,110);dustBurst(s.x+d*90,FLOOR,8);});
+      once(CHARGE-.16,()=>say('forkRun'));
+      [[PASS.legs[0],LEGS],[PASS.chest[0],CHEST+30],[PASS.legs[1],LEGS],[PASS.chest[1],CHEST+30],[MASH,CHEST+20],[MASH+.18,LEGS]].forEach(([v,at],i)=>once(v,()=>{
+        const px=s.x+d*at,way=i<4?-d:d;hit(s,px,FLOOR-12,1.4+(i%2)*.5,.035);say(i%2?'goreBones':'goreCrunch');kick(s,'pitch',i%2?50:-50);
+        spray(px,FLOOR-8,90,way>0?-.45:Math.PI+.45,.7,780,1.25);spray(px,FLOOR-8,50,way>0?Math.PI+.3:-.3,.6,520,1.15);cloud(px,FLOOR-14,4,34);splash(4+i,1.1);pool(px,92+i*16);
+        for(let k=0;k<4;k++)toss(['meat0','bone','meat2','meat1'][k],px,FLOOR-14,way*rnd(60,380),rnd(-460,-120),rnd(.6,1.1));
+        if(i===0)for(const k of [0,1])toss('boot',px-d*34,FLOOR-14,-d*rnd(60,190),rnd(-480,-300),1,{bounce:.4});
+        if(i===1){toss('skull',px+d*50,FLOOR-20,d*120,-560,1.1,{bounce:.45});toss('ribs',px,FLOOR-18,d*60,-330,1);toss('helmet',px+d*60,FLOOR-30,d*40,-900,1.05,{bounce:.5});}}));
+      if(within(t,CHARGE+.2,CHARGE+.9)||within(t,BACK+.2,BACK+.8))flow(80,()=>{const k=t<BACK?-d:d;spray(x-d*(Math.random()<.5?0:AXLE),FLOOR-10,2,k>0?-.5:Math.PI+.5,.6,460,1.05);});
+      once(BACK,()=>say('forkRun'));once(7.5,()=>upright());once(8.0,()=>say('forklift'));
+      follow(s,'pitch',0,170,6);follow(s,'sag',0,240,7);follow(s,'jerk',0,210,7);
+    },
+    back(s,t){
+      if(t<PASS.legs[0])return;
+      // The remains, pressed into the ground with the print of the tyres.
+      const d=s.dir,q=ease(t,PASS.legs[0],.5),far=clamp((wheelbase(s,Math.min(t,CHARGE+.92))-LEGS)/300),left=t>BACK?clamp((-wheelbase(s,t)+AXLE*0+LEGS)/110):0;
+      for(const row of [0,1]){const y=FLOOR+6+row*9;ctx.fillStyle=gore.blood?'rgba(96,2,10,.72)':'rgba(40,30,24,.42)';for(let i=-Math.floor(left*13);i<far*32;i++){const x=s.x+d*(LEGS+i*9.4),a=clamp(1.15-Math.abs(i-12)/26);if(a<=0)continue;ctx.globalAlpha=a*q;for(const k of [-1,1]){ctx.beginPath();ctx.moveTo(x,y+k*.6);ctx.lineTo(x+d*5,y+k*.6);ctx.lineTo(x+d*(5-2.6),y+k*3.6);ctx.lineTo(x-d*2.6,y+k*3.6);ctx.fill();}}}
+      ctx.globalAlpha=1;
     },
     draw(s,t){
-      const c=boxed(s,t),y=track(t,[.16,-330],[.60,0,'in']),rock=follow(s,'rock',0,260,7);
-      if(t<.60){shadow(s.x,52+60*clamp(t/.6));nervous(s,t);}else shadow(s.x,c.w*.62,.5);
-      if(t<=.16)return;
-      // Dents: the box folds into its own picture a little more with every blow.
-      const sx=c.w/262,squash=c.since<.2?1+.10*Math.sin(c.since/.2*Math.PI):1,wob=Math.sin(t*70)*.6*(within(t,.9,1.8)?1:0);
-      ctx.save();ctx.translate(s.x+wob,FLOOR+6+y);ctx.rotate(rock*.06);ctx.scale(sx/squash,c.h*squash);edition.prop('container',0,0,262,0,s.dir);
-      if(c.n){ctx.globalCompositeOperation='source-atop';ctx.globalCompositeOperation='source-over';for(let i=0;i<c.n*3;i++){const u=(hash(i,3)-.5)*210,v=-14-hash(i,4)*84,l=16+hash(i,5)*30;ctx.strokeStyle='rgba(4,14,34,.62)';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(u,v-l*.6);ctx.lineTo(u+l*.35,v);ctx.lineTo(u-l*.1,v+l*.6);ctx.stroke();ctx.strokeStyle='rgba(170,210,255,.40)';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(u+4,v-l*.6);ctx.lineTo(u+l*.35+4,v);ctx.lineTo(u-l*.1+4,v+l*.6);ctx.stroke();}
-        if(gore.blood)for(let i=0;i<c.n*6;i++){const u=(hash(i,6)-.5)*236,l=(10+hash(i,7)*46)*clamp(c.since*2+(i<(c.n-1)*6?1:0));ctx.strokeStyle=RED[1+i%2];ctx.lineWidth=3+hash(i,8)*4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(u,-98+hash(i,9)*30);ctx.lineTo(u,-98+hash(i,9)*30+l);ctx.stroke();}}
-      ctx.restore();
-      KNOCK.forEach((v,i)=>{const q=(t-v)/.24;if(q>0&&q<1&&i%2===0)shout(i?'¡SOCORRO!':'¡EH!',s.x+s.dir*(i?10:-40),FLOOR-128-16*q,26,'#fff',.7+.4*Math.sin(q*Math.PI));});
-      if(t>4.02&&gore.blood){const q=t-4.02;for(const d of [-1,1])workshop.draw('meat'+(d>0?1:0),s.x+d*c.w*.38,FLOOR-96+Math.min(6,q*9),30,{angle:d*.7});}
-    },
-    top(s,t){const c=boxed(s,t);if(t>3.42)stamp('FRÁGIL',s.x,FLOOR-56,clamp((t-3.44)/.12),'#d3202a',30,-.12);}};
+      const d=s.dir,H=s.H,cut=gore.blood,jerk=spring(s,'jerk'),x=s.x;
+      if(!cargoArt.ready()||t<STOP){shadow(x,52);body(s,x+(t>1?Math.sin(t*52)*1.5:0),FLOOR,{pose:t>1.0?3:t>.5?9:3,turn:Math.sin(t*3.4)*.05,wave:.06,phase:t*(t>1?18:8)});if(within(t,.95,STOP))shout('¡PARÁ!',x+d*64,FLOOR-H-2,27,'#fff',1+.3*clamp(1-(t-.95)/.12));}
+      // On the floor, between the fall and the last wheel.
+      const ground=()=>{
+        if(t<SPLIT)return;const fall=clamp((t-SPLIT)/(FALLEN-SPLIT)),from=FLOOR-(raised(s,SPLIT)-.02)*KL;
+        if(!cut){const q=fall*fall;ctx.save();if(fall<1)body(s,lerp(x,x+d*10,fall),lerp(from,FLOOR-20,q),{pivot:BELT,turn:-d*-1.5*fall});else half(s,t,0,1,x+d*10,d*1.5,{pivot:BELT,press:pulp(t,PASS.chest)});ctx.restore();return;}
+        const q=Math.min(1,fall*1.18),legPress=pulp(t,PASS.legs),chestPress=pulp(t,PASS.chest),faceless=t>PASS.chest[0]-.03;
+        if(q<1)body(s,lerp(x,x-d*4,q),lerp(from,FLOOR-20,q*q),{pose:15,from:0,to:BELT,pivot:BELT,turn:d*1.42*q*q+.2*Math.sin(q*9),wave:.12,phase:t*22});
+        else half(s,t,0,BELT,x-d*4,d*1.45+.03*Math.sin(t*19)*Math.exp(-(t-FALLEN)*2),{press:legPress,rise:-22,pose:15});
+        const twitch=faceless?0:Math.sin(t*15)*Math.exp(-Math.max(0,t-FALLEN)*.9);
+        // Bowel, from one half to the other.
+        const ax=x-d*6,bx=fall<1?lerp(x,x+d*26,fall):x+d*26,ay=q<1?lerp(from,FLOOR-20,q*q)+4:FLOOR-18*legPress,by=fall<1?lerp(from,FLOOR-28,fall*fall)-4-46*Math.sin(fall*Math.PI):FLOOR-26*chestPress;
+        for(let j=0;j<3;j++){const pts=[[ax,ay]];for(let i=1;i<7;i++){const u=i/7;pts.push([lerp(ax,bx,u)+Math.sin(i*2.3+j*2.4)*(6+j*3),lerp(ay,by,u)+Math.sin(u*Math.PI)*(fall<1?24+j*12:6)+Math.cos(i*1.9+j)*4]);}pts.push([bx,by]);bowel(pts,9-j);}
+        if(fall<1)body(s,lerp(x,x+d*26,fall),by,{pose:3,from:BELT,pivot:BELT,turn:d*1.50*fall**1.3,bend:-d*.06*fall,wave:.16,phase:t*20});
+        else{half(s,t,BELT,faceless?.80:1,x+d*26,d*1.50,{press:chestPress,bend:-d*(.06+.20*twitch)*(faceless?.1:1),wave:faceless?0:.06,phase:t*9});}
+        if(t>PASS.legs[0]){ // what the wheels leave: flesh and splintered bone pressed into the floor
+          const list=mobileRendering?16:28,age=t-PASS.legs[0];for(let i=0;i<list;i++){const u=hash(i,61),px=LEGS-34+u*186;if(px>wheelbase(s,Math.min(t,CHARGE+.92))&&t<BACK)continue;const kind=['meat0','bone','meat1','meat2','bone','rib'][i%6],k=clamp(age*3);ctx.save();ctx.translate(x+d*px,FLOOR+1+hash(i,62)*12);ctx.scale(1,.46-.12*ease(t,MASH,.3));workshop.draw(kind==='rib'?'ribs':kind,0,0,(kind==='rib'?52:kind==='bone'?40:38)*(.8+.5*hash(i,63))*k,{angle:hash(i,64)*6});ctx.restore();}
+        }
+      };
+      if(t<=LIFTRUN)return;
+      const held=()=>{
+        if(t<STOP||t>=SPLIT)return;const z=FLOOR-(raised(s,t)-.02)*KL+spring(s,'sag')*-.16,n=count(PINCH,t),since=t-last(PINCH,t),k=[0,.30,.62][n]*(n?ease(since,-.01,.06):1)+(n?0:.10),fight=Math.sin(t*13)*.10+Math.sin(t*21)*.05,p=pose(s,t);
+        const paint=()=>body(s,x,z,{pose:n?12:3,pivot:BELT,turn:d*(.03+jerk*.006),bend:d*(fight+jerk*.03),wave:.12+.06*n,phase:t*(16+n*7),girth:u=>1-k*Math.exp(-(((u-BELT)/.078)**2))+k*.20*Math.exp(-(((u-BELT)/.16)**2))});
+        // The forklift paints this inside its own frame: undo it.
+        ctx.save();ctx.translate(-d*AXLE/2,0);ctx.rotate(-p.a);ctx.translate(d*AXLE/2-p.x,-p.y);paint();ctx.restore();
+      };
+      const run=t>CHARGE-.1;if(run)ground();
+      if(t>=STOP&&t<SPLIT)shadow(x,54-18*ease(t,UP,.8),.4);
+      forklift(s,t,held);
+      if(!run)ground();
+      if(within(t,PINCH[0]+.05,PINCH[1]+.25))shout('¡AAAH!',x+d*74,FLOOR-(raised(s,t)+1.0)*KL,28,'#fff',1+.3*clamp(1-(t-PINCH[0])/.15));
+    }};
 
   // Peluche --------------------------------------------------------------------
   // His mixer truck backs in; the rival goes head first into the hopper, the blades

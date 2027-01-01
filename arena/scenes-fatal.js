@@ -46,48 +46,107 @@ const fatalScenes = (() => {
     }};
 
   // Primitivo ------------------------------------------------------------------
-  const PRESS=[.55,.92,1.42,1.98];
-  const lid0=(s,t)=>FLOOR-track(t,[.18,s.H+420],[.55,s.H*.62,'in'],[.72,s.H*.80,'out'],[.92,s.H*.34,'in'],[1.02,s.H*.38,'out'],[1.14,s.H*.32],[1.42,s.H*.14,'hit'],[1.98,3,'hit']);
-  const spool=(s,t)=>{const q=ease(t,3.45,1.0);return {q,r:9+19*Math.sqrt(q),x:s.x+s.dir*s.H*(q-.5)};};
-  function rug(s,rolled){ // the flattened body in perspective, unrolled part only
-    const H=s.H*1.12,x0=s.x-s.dir*H/2,cut=x0+s.dir*H*rolled;ctx.save();ctx.beginPath();ctx.rect(Math.min(cut,x0+s.dir*H*1.2),FLOOR-70,Math.abs(x0+s.dir*H*1.2-cut),140);ctx.clip();
-    if(gore.blood){ctx.fillStyle='rgba(74,0,6,.8)';ctx.beginPath();ctx.ellipse(s.x,FLOOR+8,H*.56,17,0,0,TAU);ctx.fill();}
-    ctx.translate(x0,FLOOR+6);ctx.scale(1,.36);ctx.rotate(s.dir*Math.PI/2);body(s,0,0,{pose:15,sx:2,sy:1.12});ctx.restore();
+  // A flatbed backs in with three containers; the crane slings them one by one and
+  // lets go over the rival: the first pins him, the second cuts him in two against the
+  // floor, the third catches what is left of him dragging himself away.
+  // A picture of `cargoArt` with the origin of its object on x,y, k pixels per metre.
+  function cargo(name,x,y,d,k,{at=[0,0,0],lift=false,angle=0,alpha=1}={}){const [l,top,w]=cargoArt.place[name],[u,v]=cargoArt.project(...at,lift);ctx.save();ctx.translate(x+d*u*k,y-v*k);if(angle)ctx.rotate(angle);cargoArt.draw(name,d*l*k,-top*k,w*k,{u:0,v:0,flip:d,alpha});ctx.restore();}
+  // Loose bowel along some points, sagging to the floor.
+  function bowel(points,width=9){if(!gore.blood)return;let run=0;for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];cargoArt.run('gut',...a,...b,width,-run);run+=Math.hypot(b[0]-a[0],b[1]-a[1]);}}
+  // Blood that runs down a wall: `edge(u)` gives the top of the streak number u (0 to 1).
+  function streaks(n,t,edge,long=60,seed=0){if(!gore.blood||t<=0)return;ctx.lineCap='round';for(let i=0;i<n;i++){const [x,y]=edge((i+hash(i,seed+1)*.8)/n),l=Math.min(long*(.25+hash(i,seed+2)),t*(26+hash(i,seed+3)*70)),w=1.3+hash(i,seed+4)*2.6;ctx.strokeStyle=RED[i%2];ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+.6,y+l);ctx.stroke();ctx.fillStyle=RED[1];ctx.beginPath();ctx.ellipse(x+.6,y+l,w*.75,w*1.3,0,0,TAU);ctx.fill();}}
+  // The helmet ends the right way up.
+  const upright=()=>{for(const p of gore.pieces)if(p.kind==='helmet')p.goal=Math.round(p.turn/TAU)*TAU;};
+  const KM=58,TAIL=196,BASE=4,TALL=2.2*KM,SLING=46,PARKED=.95,HOVER=196;
+  const PICK=[{from:[3.2,3.28],to:44,latch:1.42,over:2.12,drop:2.46,land:2.68,rest:0},{from:[1.72,1.08],to:44,latch:3.44,over:4.04,drop:4.28,land:4.48,rest:1.20*KM},{from:[4.72,1.08],to:-166,latch:5.22,over:5.94,drop:6.36,land:6.57,rest:0}];
+  const [ONE,TWO,THREE]=PICK.map(p=>p.land);
+  const tail=(s,t)=>s.x+s.dir*(TAIL+track(t,[.05,640],[.76,30,'out'],[PARKED,0]));
+  // Where container i is: centre, height of its floor, and how much the sling swings.
+  function crate(s,t,i){
+    const p=PICK[i],[u,v]=cargoArt.project(p.from[0],0,p.from[1]),x0=tail(s,t)+s.dir*u*KM,h0=v*KM,x1=s.x+s.dir*p.to,up=p.latch+.12;
+    if(t<up)return {x:x0,h:h0,a:0,state:0};
+    if(t<p.drop){const go=ease(t,up+.14,p.over-up-.14),after=t-p.over;return {x:lerp(x0,x1,go),h:lerp(h0,HOVER,ease(t,up,(p.over-up)*.72)),state:1,a:s.dir*(after<0?.11*Math.sin(go*Math.PI):-.10*Math.sin(after*8)*Math.exp(-after*2.4))};}
+    const q=clamp((t-p.drop)/(p.land-p.drop));return {x:x1,h:lerp(HOVER,p.rest,q*q),a:0,state:q<1?2:3};
   }
-  function wrap(s,x,y,r,w,h){ // cloth of the victim's own clothes, shaded as a cylinder
-    const c=skin(s.target.kind,3,null);ctx.save();ctx.beginPath();ctx.rect(x-w/2,y-h,w,h);ctx.clip();if(c)ctx.drawImage(c.canvas,c.canvas.width*.36,c.canvas.height*.28,c.canvas.width*.30,c.canvas.height*.36,x-w/2,y-h,w,h);else{ctx.fillStyle='#c9b51d';ctx.fillRect(x-w/2,y-h,w,h);}
-    const g=ctx.createLinearGradient(x-w/2,0,x+w/2,0);g.addColorStop(0,'rgba(0,0,0,.62)');g.addColorStop(.3,'rgba(255,255,255,.14)');g.addColorStop(.62,'rgba(0,0,0,.10)');g.addColorStop(1,'rgba(0,0,0,.70)');ctx.fillStyle=g;ctx.fillRect(x-w/2,y-h,w,h);
-    ctx.strokeStyle='rgba(20,14,8,.55)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+w*.18,y-h);ctx.quadraticCurveTo(x+w*.26,y-h/2,x+w*.16,y);ctx.stroke();ctx.restore();
+  const TOPS=[[-1.36,.96],[1.36,.96],[-1.36,-.96],[1.36,-.96]].map(([x,y])=>cargoArt.project(x,y,2.2));
+  // The hook: over the container it holds, or on its way to the next one.
+  function hookAt(s,t){
+    const i=PICK.findIndex(p=>t<p.drop);if(i<0){const q=ease(t,THREE-.2,.7);return {x:s.x+s.dir*PICK[2].to,h:HOVER+TALL+SLING+q*330,hold:-1,a:0,free:t-PICK[2].drop};}
+    const p=PICK[i],c=crate(s,t,i),top=c.h+TALL+SLING;if(t>=p.latch)return {x:c.x,h:top,hold:i,a:c.a,free:0};
+    const from=i?PICK[i-1].drop+.10:PARKED-.45,q=ease(t,from,p.latch-from-.04),x0=i?s.x+s.dir*PICK[i-1].to:c.x-s.dir*60,h0=i?HOVER+TALL+SLING:620;
+    return {x:lerp(x0,c.x,ease(t,from,(p.latch-from)*.66)),h:lerp(h0,top,q)+(i?34*Math.sin(q*Math.PI):0),hold:-1,a:s.dir*.10*Math.sin((t-from)*5)*(1-q),free:i?t-PICK[i-1].drop:9};
   }
-  function spiral(x,y,r,turn){
-    ctx.save();ctx.translate(x,y);ctx.fillStyle='#161a24';ctx.beginPath();ctx.ellipse(9,-6,r,r,0,0,TAU);ctx.fill();ctx.rotate(turn);
-    const g=ctx.createRadialGradient(-r*.3,-r*.3,1,0,0,r);g.addColorStop(0,'#e6cf2a');g.addColorStop(1,'#8f7d10');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
-    ctx.lineCap='round';for(const [w,color,k] of [[r*.13,'#1b2740',0],[r*.05,gore.blood?'#a00a14':'#d8dde0',2.2]]){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();for(let a=0;a<17;a+=.3)ctx.lineTo(Math.cos(a+k)*r*.95*a/17,Math.sin(a+k)*r*.95*a/17);ctx.stroke();}ctx.restore();
-  }
-  const primitivo={name:'HECHO ALFOMBRA',cues:['chainRun','forkliftImpact','gorePeel'],length:7,
-    owner:t=>t<.5?12:t<2.1?(PRESS.some(v=>t>v-.12&&t<v+.12)?4:12):t<2.7?0:t<3.3?walk(t):t<4.5?(t%.34<.17?8:4):t<5.0?4:15,
-    move(s,t){owner(s,t<2.7?s.home:t<3.4?lerp(s.home,s.x-s.dir*(s.H*.5+82),ease(t,2.7,.6)):spool(s,t).x-s.dir*(82+14*ease(t,4.45,.4)));},
-    cam:(s,t)=>({zoom:track(t,[0,1.45],[.55,1.28],[1.98,1.42,'hit'],[2.7,1.24],[3.5,1.6],[4.6,1.6],[5.3,1.36]),x:s.x-s.dir*track(t,[0,60],[3.4,10],[5.2,20])}),
+  // Four legs of webbing: tight on the corners, or hanging loose from the hook.
+  function legs(s,k,near,t){for(const j of near?[2,3]:[0,1]){
+    const [u,v]=TOPS[j],x=s.dir*u*KM,y=SLING-(v*KM-TALL);
+    if(k.hold>=0)cargoArt.run('sling',s.dir*(j%2?3:-3),-2,x,y,8);
+    else{const whip=Math.exp(-k.free*5)*Math.sin(k.free*26+j),x1=s.dir*(j%2?1:-1)*(9+j*3+46*Math.exp(-k.free*3.4)),y1=30-46*whip;cargoArt.run('sling',0,-2,x1*.62,y1*.6+4,7);cargoArt.run('sling',x1*.62,y1*.6+3,x1+Math.sin(t*5+j)*3,y1+30,7);}}}
+  const WAIST0=.47;
+  // He drags himself off on his hands, in two heaves.
+  const dragged=t=>track(t,[TWO+.34,0],[TWO+.62,24],[TWO+.84,26],[TWO+1.14,52],[PICK[2].over,56]);
+  const primitivo={name:'ENTREGA INMEDIATA',cues:['containerDrop','craneLift','goreBones','goreCrunch','gorePeel','meleeSwing','mixerTruck','chainRun'],length:8.8,room:480,yard:380,
+    owner:t=>{const p=PICK.find(p=>t<p.land+.3);return t<.12||t>THREE+.5?(t>1?15:0):t<PARKED?12:within(t,TWO+.5,TWO+.95)||within(t,ONE+.24,ONE+.44)?walk(t,10):p&&t>p.latch&&t<p.drop-.06?12:p&&t>=p.drop-.06?4:0;},
+    move(s,t){owner(s,s.x-s.dir*(200+36*ease(t,ONE+.24,.2)+104*ease(t,TWO+.5,.45)));},
+    cam:(s,t)=>({pan:true,zoom:track(t,[0,1.40],[.5,1.06],[PICK[0].latch,1.08],[PICK[0].over,1.06],[ONE-.05,1.10],[ONE,1.46,'hit'],[ONE+.42,1.40],[PICK[1].latch,1.06],[PICK[1].drop,1.08],[TWO,1.46,'hit'],[TWO+.70,1.50],[PICK[2].latch+.1,1.05],[PICK[2].drop,1.10],[THREE,1.48,'hit'],[THREE+.5,1.30],[8.2,1.06]),
+      x:s.x+s.dir*track(t,[0,-90],[.5,110],[PICK[0].latch,150],[PICK[0].over,50],[ONE,-20],[ONE+.42,-40],[PICK[1].latch,100],[PICK[1].drop,40],[TWO,-10],[TWO+.70,-90],[PICK[2].latch+.1,10],[PICK[2].over,-40],[THREE,-130],[8.2,-30]),
+      lift:track(t,[.3,0],[PICK[0].latch,80],[PICK[0].drop,80],[ONE,0,'in'],[ONE+.42,0],[PICK[1].latch,80],[PICK[1].drop,80],[TWO,0,'in'],[TWO+.70,0],[PICK[2].latch,80],[PICK[2].drop,80],[THREE,0,'in'],[8.2,20])}),
     update(s,t,{once,flow}){
-      PRESS.forEach((v,i)=>once(v,()=>{hit(s,s.x,FLOOR-18,.7+i*.55,.06+i*.03);say('superCrush');say('forkliftImpact');for(const d of [-1,1])spray(s.x+d*60,FLOOR-10-s.H*.1,34+i*22,d>0?-.18:Math.PI+.18,.42,640+i*110,1.15);smoke(s.x,FLOOR-8,8+i*3,34,'#cdb894',40,110);kick(s,'shake',i%2?2.4:-2.4);if(i===3){splash(12,1.2);pool(s.x,185);toss('boot',s.x-60,FLOOR-20,-260,-520);toss('boot',s.x+60,FLOOR-20,250,-560);}}));
-      once(2.35,()=>say('chainRun'));once(3.45,()=>say('gorePeel'));once(4.05,()=>say('gorePeel'));
-      if(within(t,3.45,4.5))flow(34,()=>spray(spool(s,t).x,FLOOR-6,2,s.dir>0?-.5:Math.PI+.5,.7,190,1));
-      once(4.98,()=>{const x=s.x+s.dir*s.H*.5;screenShake=11;say('goreSplat');say('bodyFall');spray(x,FLOOR-6,60,-Math.PI/2,2.9,360,1.1);smoke(x,FLOOR-6,8,24,'#cdb894',30,40);kick(s,'nod',140);});
-      once(5.45,()=>{const x=s.x+s.dir*s.H*.5;say('goreCrush');screenShake=10;kick(s,'nod',-190);for(const d of [-1,1])spray(x+d*16,FLOOR-10,36,d>0?-.4:Math.PI+.4,.5,480,1.1);pool(x,90);});
+      const d=s.dir,rear=tail(s,t);
+      once(.03,()=>say('mixerTruck'));if(within(t,.10,PARKED))flow(26,()=>smoke(rear+d*rnd(40,300),FLOOR-4,1,18,'#cdb894',26,30,.6,d*60));
+      once(PARKED,()=>{screenShake=13;pause(s,.04);kick(s,'sink',120);smoke(rear+d*90,FLOOR-4,12,28,'#cdb894',34,110);dustBurst(rear,FLOOR,14);});
+      PICK.forEach((p,i)=>{
+        once(p.latch-.46,()=>say('chainRun'));once(p.latch+.02,()=>{say('craneLift');kick(s,'sink',-90);screenShake=Math.max(screenShake,5);});
+        once(p.drop,()=>{say('meleeSwing');kick(s,'sink',i<2?-40:0);});
+        if(within(t,p.latch+.1,p.over))flow(9,()=>{const c=crate(s,t,i);smoke(c.x+rnd(-80,80),FLOOR-c.h+4,1,7,'#cdb894',-30,8,.5);});
+      });
+      once(ONE,()=>{const x=s.x;hit(s,x,FLOOR-20,2.1,.13);say('containerDrop');say('goreBones');smoke(x,FLOOR-6,11,34,'#cdb894',44,130);dustBurst(x+d*130,FLOOR,16);for(const k of [-1,1])spray(x+k*64,FLOOR-14,60,k>0?-.25:Math.PI+.25,.55,620,1.15);addScar(x);kick(s,'jolt',-9);toss('boot',x+d*140,FLOOR-14,d*190,-360);});
+      if(within(t,ONE+.1,TWO))flow(16,()=>spray(s.x-d*52,FLOOR-12,2,d>0?Math.PI+.4:-.4,.9,210,1));
+      once(TWO,()=>{const x=s.x-d*46;hit(s,x,FLOOR-16,3,.15);say('containerDrop');say('superCrush');say('goreCrunch');smoke(s.x+d*40,FLOOR-6,12,34,'#cdb894',60,140);spray(x,FLOOR-14,130,d>0?Math.PI+.22:-.22,.8,900,1.25);spray(s.x+d*146,FLOOR-10,70,d>0?-.25:Math.PI+.25,.5,620,1.15);splash(10,1.1);pool(s.x,170);pool(x-d*70,70);for(let i=0;i<9;i++)toss(['meat0','bone','meat1','meat2'][i%4],x,FLOOR-20,-d*rnd(40,420),rnd(-420,-80),rnd(.6,1.1));toss('boot',x+d*200,FLOOR-16,d*rnd(120,210),rnd(-430,-300),1,{bounce:.4});kick(s,'jolt',13);});
+      if(within(t,TWO,THREE))flow(t<TWO+.5?70:24,()=>spray(s.x-d*(54+dragged(t)),FLOOR-12,2,d>0?.2:Math.PI-.2,1.2,230,1.05));
+      for(const v of [TWO+.36,TWO+.88])once(v,()=>{say('gorePeel');pool(s.x-d*(60+dragged(v)),64);});
+      once(THREE,()=>{const x=s.x+d*PICK[2].to;hit(s,x,FLOOR-20,3.4,.19);say('containerDrop');say('superCrush');say('goreBones');smoke(x,FLOOR-6,13,38,'#cdb894',80,150);for(const k of [-1,1]){spray(x+k*100,FLOOR-10,150,k>0?-.30:Math.PI+.30,.7,980,1.35);spray(x+k*96,FLOOR-8,40,k>0?-.9:Math.PI+.9,.6,760,1.2);}splash(18,1.25);pool(x,205);addScar(x);remains(x-d*96,FLOOR-20,.8,5);for(let i=0;i<8;i++)toss('meat'+i%3,x+(i%2?1:-1)*100,FLOOR-12,(i%2?1:-1)*rnd(60,360),rnd(-480,-120),rnd(.7,1.3));toss('ribs',x-d*100,FLOOR-20,-d*16,-420);toss('helmet',x,FLOOR-TALL,d*26,-1060,1.05,{bounce:.42,lift:TALL*.62});kick(s,'jolt',-16);});
+      if(within(t,THREE,THREE+1.3))flow(70*(1-(t-THREE)/1.3),()=>{const k=Math.random()<.5?-1:1;spray(s.x+d*PICK[2].to+k*100,FLOOR-6,2,k>0?-.5:Math.PI+.5,.9,300,1);});
+      once(THREE+1.7,()=>upright());
+      follow(s,'sink',0,230,8);follow(s,'jolt',0,260,8);
+    },
+    back(s,t){
+      if(t<.05||!cargoArt.ready())return;const d=s.dir,x=tail(s,t),sink=spring(s,'sink')*.10+Math.sin(t*70)*.4,y=FLOOR+BASE;
+      ctx.fillStyle='rgba(0,0,0,.48)';ctx.beginPath();ctx.ellipse(x+d*222,FLOOR+8,262,17,0,0,TAU);ctx.fill();
+      cargo('truck',x,y+sink,d,KM);const roll=(tail(s,t)-s.x)*d/(.49*KM),frame=((Math.floor(-roll/(TAU/30))%5)+5)%5;for(const u of [2.36,1.22])cargo('road'+frame,x,y,d,KM,{at:[u,-.86,.49]});
+      for(const i of [2,1,0]){const c=crate(s,t,i);if(c.state)continue;const [u,v]=cargoArt.project(PICK[i].from[0],0,PICK[i].from[1]);ctx.fillStyle='rgba(0,0,0,.34)';ctx.beginPath();ctx.ellipse(c.x+d*6,y+sink-v*KM+5,92,4.5,0,0,TAU);ctx.fill();cargo('box'+i,c.x,y+sink-c.h,d,KM);}
     },
     draw(s,t){
-      const y0=lid0(s,t),press=clamp((FLOOR-y0)/s.H,.03,1),H=s.H;
-      if(t<2.55){shadow(s.x,66);if(t<.5)nervous(s,t);else body(s,s.x+Math.sin(t*80)*2*(t<1.98?1:0),FLOOR,{sy:press,sx:1+(1-press)*.9});}
-      else if(t<4.5)rug(s,spool(s,t).q);
-      // Three loaded containers, one on top of the other, and the crane that takes them back.
-      const tops=[y0,t<1.42?FLOOR-track(t,[1.05,H+520],[1.42,H*.14+96,'in']):y0-96,t<1.98?FLOOR-track(t,[1.62,H+620],[1.98,195,'in']):y0-192];
-      tops.forEach((y,i)=>{const go=ease(t,2.35+(2-i)*.10,.85)**1.4*(700+i*60),yy=y-go,seen=t>[.18,1.05,1.62][i];if(!seen||yy<-120)return;if(go>4)for(const d of [-1,1])rope(s.x,yy-260,s.x+d*96,yy-92,3);edition.prop('container',s.x+(i-1)*7+Math.sin(t*3+i)*(go>4?4:0),yy+4,252,(spring(s,'shake')+(t<last(PRESS,t)+.2&&t>.5?Math.sin(t*70)*.012:0))*(i+1)*.35,s.dir);});
-      if(t>3.45&&t<4.6){const p=spool(s,t);shadow(p.x,p.r*1.5,.5);spiral(p.x,FLOOR+5-p.r,p.r,s.dir*p.q*13);}
-      if(t>=4.6){ // stood on end: the head, untouched, sees stars
-        const q=ease(t,4.6,.38),x=s.x+s.dir*s.H*.5,hop=Math.sin(q*Math.PI)*70,squash=spring(s,'nod')*.012,w=54,h=H*.60,y=FLOOR+3-hop;shadow(x,40,.5);
-        ctx.save();ctx.translate(x,y);ctx.rotate(-s.dir*(1-q)*1.5+squash);ctx.scale(1+Math.abs(squash)*.6,1-Math.abs(squash)*.6);
-        body(s,0,-h+H*.80,{pose:15,from:.79,raw:false,wave:.10,phase:t*8});
-        wrap(s,0,0,w/2,w,h);ctx.fillStyle='#8d1218';ctx.fillRect(-w/2-1,-h*.62,w+2,7);ctx.fillRect(-w/2-1,-h*.28,w+2,7);ctx.beginPath();ctx.ellipse(-10,-h*.60,11,6,.5,0,TAU);ctx.ellipse(10,-h*.60,11,6,-.5,0,TAU);ctx.fill();ctx.restore();
+      const d=s.dir,H=s.H,y=FLOOR+BASE,jolt=spring(s,'jolt'),cs=PICK.map((_,i)=>crate(s,t,i));
+      // Shadow of what hangs over him: it closes as it comes down.
+      cs.forEach((c,i)=>{if(c.state===1||c.state===2){const q=1-clamp(c.h/HOVER)*.45;shadow(c.x,112*q,.26+.34*(1-clamp(c.h/HOVER)));}});
+      if(t<ONE){
+        const c=cs[0],fear=ease(t,PICK[0].latch+.1,.3),low=c.state===2&&c.h<H?Math.max(.12,c.h/H):1;shadow(s.x,52);
+        if(t<PARKED)nervous(s,t);else body(s,s.x+Math.sin(t*46)*1.6*fear,FLOOR,{pose:t>PICK[0].over-.1?9:3,turn:Math.sin(t*(3.4+fear*8))*.05,wave:.06,phase:t*12,sy:low,sx:1+(1-low)*.5});
+        if(within(t,PICK[0].over,PICK[0].drop))shout('¡NO!',s.x-d*74,FLOOR-H+6,27,'#fff',1+.3*clamp(1-(t-PICK[0].over)/.12));
+      }else{
+        // Under the first one from the waist down; what sticks out still fights.
+        const since=t-TWO,cut=since>=0&&gore.blood,pull=dragged(t),x=s.x-d*(50+pull),heave=Math.sin(clamp((t-TWO-.34)/.28)*Math.PI)+Math.sin(clamp((t-TWO-.84)/.30)*Math.PI),look=ease(t,PICK[2].latch+.2,.4),hurt=Math.exp(-(t-ONE)*3.2)+(since>0?Math.exp(-since*3):0);
+        if(pull>0&&gore.blood){ctx.save();const g=ctx.createLinearGradient(s.x-d*40,0,x,0);g.addColorStop(0,'#5a0006');g.addColorStop(1,'rgba(122,4,12,.85)');ctx.fillStyle=g;ctx.beginPath();ctx.ellipse((s.x-d*40+x)/2,FLOOR+3,pull/2+22,7,0,0,TAU);ctx.fill();ctx.restore();}
+        if(t<THREE){
+          if(cut)for(let j=0;j<3;j++){const a=[s.x-d*44,FLOOR-3+j*2],b=[x+d*2,FLOOR-17+j*5],pts=[a];for(let i=1;i<7;i++){const q=i/7;pts.push([lerp(a[0],b[0],q)+Math.sin(i*2.1+j*2)*7,lerp(a[1],b[1],q)+Math.sin(q*Math.PI)*(5+j*3)+Math.sin(i*1.7+j)*3]);}pts.push(b);bowel(pts,8.5-j);}
+          shadow(x-d*46,56,.4);
+          body(s,x,FLOOR-19-3*heave,{pose:12,pivot:WAIST0,from:cut?WAIST0:.455,raw:cut,turn:-d*(1.50+.05*Math.sin(t*9)),bend:d*(.72+.34*Math.sin(t*(7+hurt*10))*(.35+hurt)+.75*look-.30*heave),wave:.10+.10*hurt,phase:t*13});
+          if(cut){workshop.draw('bone',x+d*10,FLOOR-20-3*heave,26,{angle:.16*d});workshop.draw('meat1',x+d*3,FLOOR-14,28,{angle:1.3});workshop.draw('meat0',x+d*4,FLOOR-25,24,{angle:-.9});}
+          if(within(t,PICK[2].over,PICK[2].drop))shout('¡NOOO!',s.x-d*140,FLOOR-118,27,'#fff',1+.3*clamp(1-(t-PICK[2].over)/.12));
+        }
+      }
+      // The pile, and on top of its near end the last one.
+      if(cs[0].state===3){
+        const tilt=t<TWO?d*(.085+jolt*.004):jolt*.0012,c=cs[0],px=c.x+d*84;ctx.save();ctx.translate(px,y);ctx.rotate(tilt);ctx.translate(-px,-y);cargo(t<TWO?'dent0':'crush0',c.x,y,d,KM);ctx.restore();
+        streaks(mobileRendering?8:13,t-ONE,u=>[c.x+d*lerp(-66,96,u),FLOOR-lerp(20,44,hash(Math.round(u*99),7))],24,20);
+      }
+      if(cs[1].state===3){const c=cs[1];cargo('crush1',c.x+d*4,y-c.h,d,KM,{angle:d*.022+jolt*.0016});streaks(mobileRendering?5:9,t-TWO,u=>[c.x+d*lerp(-60,92,u),FLOOR-c.h-4-28*hash(Math.round(u*77),9)],46,40);}
+      if(cs[2].state===3){const c=cs[2];cargo('crush2',c.x,y,d,KM,{angle:jolt*.0012});streaks(mobileRendering?14:26,t-THREE,u=>[c.x+d*lerp(-98,98,u),FLOOR-lerp(18,86,hash(Math.round(u*131),5))],54,60);}
+      // Whatever is in the air, with its sling, block and cables.
+      cs.forEach((c,i)=>{if(c.state===2){cargo('box'+i,c.x,y-c.h,d,KM);}});
+      const k=hookAt(s,t);if(t>PARKED-.45&&k.h<700){
+        ctx.save();ctx.translate(k.x,y-k.h);ctx.rotate(k.a);const top=-1.24*64;for(const o of [-9,9])rope(o,-760,o*.8,top+12,3.4);
+        legs(s,k,false,t);if(k.hold>=0&&cs[k.hold].state===1)cargo('box'+k.hold,0,SLING+TALL,d,KM);legs(s,k,true,t);cargo('hook',0,top+4,d,64);ctx.restore();
       }
     }};
 
@@ -530,5 +589,5 @@ const fatalScenes = (() => {
       }
     }};
 
-  return {angel,primitivo,peluche,tren,linares,gabriel,fernando,german,matias,dario,tools:{say,last,count,nervous,TAU}};
+  return {angel,primitivo,peluche,tren,linares,gabriel,fernando,german,matias,dario,tools:{say,last,count,nervous,TAU,cargo,bowel,streaks,upright}};
 })();

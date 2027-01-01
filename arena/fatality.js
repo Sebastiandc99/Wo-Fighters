@@ -26,9 +26,10 @@ const fatality = (() => {
     const o=s.owner,t=s.target;s.fatal=fatal;s.phase='act';s.age=-LEAD;s.length=sceneOf(s).length;s.H=bodyHeight(t);s.hold=0;s.springs={};ui.announcement.classList.remove('show');
     const d=s.dir=Math.sign(t.x-o.x)||o.facing;
     // Centre the scene: enough floor on both sides for blood and props.
-    // `room` asks for more of it behind the rival: both slide there while the scene opens.
-    const room=sceneOf(s).room||190,was=t.x;t.x=Math.max(FIGHTER_LEFT+(d<0?room:190),Math.min(FIGHTER_RIGHT-(d>0?room:190),t.x));o.x=Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,t.x-d*200));
-    o.facing=d;s.x=t.x;s.home=o.x;s.slide=sceneOf(s).room?{x:s.x,home:s.home,by:was-t.x}:null;t.y=o.y=FLOOR;t.vy=o.vy=0;t.grounded=o.grounded=true;startCombatSound('fatalStart');
+    // `room` asks for more of it behind the rival, and `yard` behind the winner: both slide
+    // there while the scene opens.
+    const {room=190,yard=190}=sceneOf(s),was=t.x;t.x=Math.max(FIGHTER_LEFT+(d<0?room:yard),Math.min(FIGHTER_RIGHT-(d>0?room:yard),t.x));o.x=Math.max(FIGHTER_LEFT,Math.min(FIGHTER_RIGHT,t.x-d*200));
+    o.facing=d;s.x=t.x;s.home=o.x;s.slide=room>190||yard>190?{x:s.x,home:s.home,by:was-t.x}:null;t.y=o.y=FLOOR;t.vy=o.vy=0;t.grounded=o.grounded=true;startCombatSound('fatalStart');
   }
   function update(s,dt){
     // A heavy blow stops the scene's clock for an instant; the blood creeps on.
@@ -45,6 +46,8 @@ const fatality = (() => {
     if(!finisher||finisher.owner!==f||finisher.phase==='wait')return -1;
     return finisher.phase==='done'?15:finisher.phase==='act'?sceneOf(finisher).owner(finisher.age):-1;
   }
+  // A winner at the wheel is painted by the scene itself, inside his machine.
+  const riding=f=>!!finisher&&finisher.owner===f&&acting(finisher)&&!!sceneOf(finisher).rides?.(clock(finisher));
   const camera=s=>acting(s)?sceneOf(s).cam(s,clock(s)):null;
   // Behind the fighters: the arena stays in sight, only somewhat darker, so the
   // two of them stand out without any stage lighting.
@@ -109,5 +112,5 @@ const fatality = (() => {
     ctx.restore();
   }
   const cues=k=>['finishHush','finishHim','terminalo','fatalStart','fatalTitle','fatalBed','fatalEnd','goreSplat','goreCrush','superCrush','powerHit',...fatalScenes[k].cues,...shortScenes[k].cues];
-  return {FREEZE,SLAM,OPEN,WAIT,begin,start,chord,update,settle:step,ownerPose,camera,drawBack,drawFront,drawOverlay,cues,reset,setBlood,get blood(){return gore.blood;}};
+  return {FREEZE,SLAM,OPEN,WAIT,begin,start,chord,update,settle:step,ownerPose,riding,camera,drawBack,drawFront,drawOverlay,cues,reset,setBlood,get blood(){return gore.blood;}};
 })();
