@@ -48,6 +48,20 @@ write('mixerPour-v1',mix(2.3,(0,1,cut('enganche-2',0,.45,.85)),(0,.8,cut('metal-
   *[(.25+i*.17,.75-.03*i,cut(n,a,.42,v,rise=.03,fall=.16)) for i,(n,a,v) in enumerate((('volcado',0,.6),('visceras',.42,.7),('barro',0,.75),('chorro-1',.05,.75),('volcado-2',0,.6),('visceras',1.0,.65),('barro',.03,.65),('chorro-1',.62,.7),('volcado',.2,.6),('visceras',1.7,.7)))],
   *[(at,.5,cut(n,.02,.25,v,fall=.1)) for at,n,v in ((.5,'hueso-3',.9),(.78,'piedra-2',.9),(1.05,'hueso-6',.8),(1.3,'piedra-3',.8),(1.52,'hueso-3',1.1))]),1.6,.4)
 
+# --- The two finishers of Primitivo -------------------------------------------
+# The slings take the weight: webbing and steel complain, and the crane pulls.
+write('craneLift-v1',mix(1.05,(0,1,cut('enganche-2',0,.45,.8)),(.02,.8,cut('soga-cruje',0,.3,.6)),(.06,.5,cut('chapa-cruje',.45,.5,.75)),(.08,.55,shape(cut('hidraulico',.2,.95,.8,rise=.1,fall=.3),(0,.4),(.4,1),(.95,.3))),(.10,.5,cut('cadena',.2,.8,.8,rise=.1,fall=.3)),(.42,.5,cut('soga-cruje',0,.3,.75))))
+# Three tons flat on the ground: the slam, the sheet steel folding, and what settles.
+for k,(a,b,v) in {'a':('chapa-1','choque-chapa',.8),'b':('chapa-3','choque-auto',.72),'c':('chapa-2','choque-chapa',.66)}.items():
+    write(f'containerDrop-{k}-v1',mix(1.5,(0,1.1,cut('choque-chapa',.03,1,v,fall=.5)),(0,1,cut('golpe-metal-hondo',.06,.8,v,fall=.3)),(0,1,blast(1,v+.1)),(0,.9,deep(.9,v+.15)),(.03,.8,cut(b,.06,.9,v,fall=.5)),(.10,.6,cut('chapa-cruje',.45,.55,v)),(.16,.5,cut(a,.01,.6,v+.1)),(.30,.4,rubble(1,.9,.9)),(.52,.3,cut('metal-anillo',.03,.7,v))),2,.3)
+# The forklift lifts: horn off, hydraulics under load, chains over the pulleys.
+write('forkLift-v1',mix(1.25,(0,.8,cut('enganche-1',0,.4,.9)),(0,1,shape(cut('motor-ralenti',.2,1.2,1.35,rise=.05,fall=.3),(0,.5),(.5,1),(1.2,.5))),(.04,.9,shape(cut('hidraulico',.15,1.15,1.05,rise=.06,fall=.15),(0,.6),(.9,1),(1.1,.7))),(.05,.45,cut('cadena',0,1,1.2,rise=.1,fall=.2)),(.95,.7,cut('metal-golpe',.05,.3,1))))
+# One notch of the forks closing on him: rams, steel under strain, ribs.
+write('forkSqueeze-a-v1',mix(.55,(0,.9,cut('hidraulico',.3,.5,1.15,rise=.02,fall=.15)),(0,.8,cut('chapa-cruje',.48,.4,1)),(.05,1,cut('hueso-3',.02,.3,.7)),(.09,.8,cut('visceras',.42,.45,.8,fall=.2)),(.12,.7,cut('hueso-5',.18,.3,.8))),1.5)
+write('forkSqueeze-b-v1',mix(.55,(0,.9,cut('hidraulico',.5,.5,1,rise=.02,fall=.15)),(0,.8,cut('soga-cruje',0,.3,.7)),(.04,1,cut('hueso-1',.08,.4,.8)),(.08,.9,cut('melon-2',.03,.4,.8,fall=.2)),(.14,.7,cut('hueso-6',0,.3,.7))),1.5)
+# Engine flat out, and the wheels over flesh and bone at .30, .52 and .78 s.
+write('forkRun-v1',mix(1.45,(0,1,shape(cut('motor-ralenti',.2,1.4,1.75,rise=.03,fall=.4),(0,.5),(.3,1),(.9,.9),(1.4,.3))),(0,.4,cut('arrastre-grava',.2,1.2,.9,rise=.1,fall=.3)),*[(at,g,cut(n,a,.45,v,fall=.18)) for at,g,n,a,v in ((.30,1,'melon-1',.03,.75),(.31,.9,'hueso-1',.08,.8),(.33,.8,'visceras',.42,.75),(.52,1,'hueso-2',.2,.75),(.54,.8,'melon-3',.03,.75),(.78,1,'hueso-4',.02,.7),(.80,.9,'visceras',1.0,.7),(.82,.7,'golpe-grave',0,.7))]),1.7,.3)
+
 # --- Shared by powers and fatalities -----------------------------------------
 write('meleeSwing-a-v2',mix(.24,(0,1,cut('golpe-aire-1',0,.21))),1.2,.05)
 write('meleeSwing-b-v2',mix(.24,(0,1,cut('golpe-aire-2',0,.24))),1.2,.05)

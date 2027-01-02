@@ -523,6 +523,7 @@ if(edition)for(const [name,volume,files] of [
   ["chainRun",.8,"chainRun-v1"],["airFall",.9,"airFall-v1"],["woodHit",.95,"woodHit-a-v1 woodHit-b-v1"],["woodBreak",1.05,"woodBreak-v1"],["heavyStep",1.1,"heavyStep-a-v1 heavyStep-b-v1"],["fireWhoosh",.95,"fireWhoosh-a-v1 fireWhoosh-b-v1"],
   ["rocketLift",1,"rocketLift-v1"],["lighter",.9,"lighter-v1"],["binSlam",1,"binSlam-v1"],["tapeWrap",1.1,"tapeWrap-a-v1 tapeWrap-b-v1"],["click",.8,"click-v1"],["bell",.6,"bell-v1"],["breaker",.9,"breaker-v1"],
   ["mixerTruck",.95,"mixerTruck-v1"],["mixerGrind",1,"mixerGrind-v1"],["mixerPour",1.05,"mixerPour-v1"],
+  ["craneLift",.85,"craneLift-v1"],["containerDrop",1.1,"containerDrop-a-v1 containerDrop-b-v1 containerDrop-c-v1"],["forkLift",.9,"forkLift-v1"],["forkSqueeze",1.05,"forkSqueeze-a-v1 forkSqueeze-b-v1"],["forkRun",1.05,"forkRun-v1"],
   ["beam",.85,"beam-v2"],["forklift",.65,"forklift-v2"],["concrete",.7,"concrete-v2"],["cigarettes",1,"cigarettes-v3"],["emberImpact",1,"emberImpact-v3"],["critical",.7,"critical-v2"],
   ["altAngel",1.05,"altAngel-v3"],["altPrimitivo",1,"altPrimitivo-v2"],["altPeluche",.9,"altPeluche-v2"],["altPelucheHit",.8,"altPelucheHit-v2"],["altGabriel",1.1,"altGabriel-v2"],["altGabrielHit",1.25,"altGabrielHit-v2"],
   ["altMatias",1,"altMatias-v2"],["altDario",.85,"altDario-v2"],["altDarioHit",1.2,"altDarioHit-v2"],["fireSuper",.8,"fireSuper-v5"],["safetySuper",.8,"safetySuper-v2"],["crash",.75,"crash-v2"],
@@ -802,7 +803,7 @@ function warmArtwork(kinds, extra=[]) {
   if(!edition)return Promise.resolve();
   const known=kinds.filter(kind=>stats[kind]);
   return artwork.keep([...edition.pictures(known),[workshop.sheet,Object.values(workshop.frames)],
-    ...(known.includes("peluche")?[[mixerArt.load(),Object.values(mixerArt.frames)]]:[]),
+    ...(known.includes("peluche")?[[mixerArt.load(),Object.values(mixerArt.frames)]]:[]),...(known.includes("primitivo")?[[cargoArt.load(),Object.values(cargoArt.frames)]]:[]),
     ...versusCard.pictures(known),...known.filter(kind=>towerPortraits[kind]).map(kind=>[towerPortraits[kind]]),
     [assets.cornerCameo],...extra]);
 }
@@ -3365,6 +3366,7 @@ function drawLowerLoadCue(f,frame) {
 }
 
 function drawFighter(f) {
+  if(edition&&finisher&&fatality.riding(f))return;
   const frame = renderedFighter(f);
   let scene = null;
   if(finisher?.target===f){scene=finisherTarget(frame);if(scene.alpha<=0)return;frame.shade=scene.shade;}
