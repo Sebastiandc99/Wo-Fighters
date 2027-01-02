@@ -50,7 +50,12 @@ const fatalScenes = (() => {
   // lets go over the rival: the first pins him, the second cuts him in two against the
   // floor, the third catches what is left of him dragging himself away.
   // A picture of `cargoArt` with the origin of its object on x,y, k pixels per metre.
-  function cargo(name,x,y,d,k,{at=[0,0,0],lift=false,angle=0,alpha=1}={}){const [l,top,w]=cargoArt.place[name],[u,v]=cargoArt.project(...at,lift);ctx.save();ctx.translate(x+d*u*k,y-v*k);if(angle)ctx.rotate(angle);cargoArt.draw(name,d*l*k,-top*k,w*k,{u:0,v:0,flip:d,alpha});ctx.restore();}
+  // Soft shadow where something heavy touches the ground: dark underneath, no outline.
+  function contact(x,y,rx,ry,a){ctx.save();ctx.translate(x,y);ctx.scale(1,ry/rx);const g=ctx.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,'rgba(0,0,0,'+a+')');g.addColorStop(.62,'rgba(0,0,0,'+a*.82+')');g.addColorStop(.84,'rgba(0,0,0,'+a*.30+')');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(-rx,-rx,rx*2,rx*2);ctx.restore();}
+  // Greasy steel rope: a dark core and the strands twisted over it.
+  function cable(x1,y1,x2,y2,w){ctx.save();for(const [c,k,dash] of [['#16130f',w,[]],['#6f6a62',w*.72,[2.1,1.3]],['rgba(206,196,178,.55)',w*.24,[1.5,1.9]]]){ctx.strokeStyle=c;ctx.lineWidth=k;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}ctx.restore();}
+  function cargo(name,x,y,d,k,{at=[0,0,0],lift=false,angle=0,alpha=1}={}){if(d<0&&cargoArt.place[name+'m'])name+='m'; // signs that read well once turned
+    const [l,top,w]=cargoArt.place[name],[u,v]=cargoArt.project(...at,lift);ctx.save();ctx.translate(x+d*u*k,y-v*k);if(angle)ctx.rotate(angle);cargoArt.draw(name,d*l*k,-top*k,w*k,{u:0,v:0,flip:d,alpha});ctx.restore();}
   // Loose bowel along some points, sagging to the floor.
   function bowel(points,width=9){if(!gore.blood)return;let run=0;for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];cargoArt.run('gut',...a,...b,width,-run);run+=Math.hypot(b[0]-a[0],b[1]-a[1]);}}
   // Blood that runs down a wall: `edge(u)` gives the top of the streak number u (0 to 1).
@@ -111,9 +116,9 @@ const fatalScenes = (() => {
     },
     back(s,t){
       if(t<.05||!cargoArt.ready())return;const d=s.dir,x=tail(s,t),sink=spring(s,'sink')*.10+Math.sin(t*70)*.4,y=FLOOR+BASE;
-      ctx.fillStyle='rgba(0,0,0,.48)';ctx.beginPath();ctx.ellipse(x+d*222,FLOOR+8,262,17,0,0,TAU);ctx.fill();
+      contact(x+d*222,FLOOR+6,300,26,.72);
       cargo('truck',x,y+sink,d,KM);const roll=(tail(s,t)-s.x)*d/(.49*KM),frame=((Math.floor(-roll/(TAU/30))%5)+5)%5;for(const u of [2.36,1.22])cargo('road'+frame,x,y,d,KM,{at:[u,-.86,.49]});
-      for(const i of [2,1,0]){const c=crate(s,t,i);if(c.state)continue;const [u,v]=cargoArt.project(PICK[i].from[0],0,PICK[i].from[1]);ctx.fillStyle='rgba(0,0,0,.34)';ctx.beginPath();ctx.ellipse(c.x+d*6,y+sink-v*KM+5,92,4.5,0,0,TAU);ctx.fill();cargo('box'+i,c.x,y+sink-c.h,d,KM);}
+      for(const i of [2,1,0]){const c=crate(s,t,i);if(c.state)continue;const [u,v]=cargoArt.project(PICK[i].from[0],0,PICK[i].from[1]);contact(c.x+d*4,y+sink-v*KM+4,108,9,.62);cargo('box'+i,c.x,y+sink-c.h,d,KM);}
     },
     draw(s,t){
       const d=s.dir,H=s.H,y=FLOOR+BASE,jolt=spring(s,'jolt'),cs=PICK.map((_,i)=>crate(s,t,i));
@@ -137,15 +142,15 @@ const fatalScenes = (() => {
       }
       // The pile, and on top of its near end the last one.
       if(cs[0].state===3){
-        const tilt=t<TWO?d*(.085+jolt*.004):jolt*.0012,c=cs[0],px=c.x+d*84;ctx.save();ctx.translate(px,y);ctx.rotate(tilt);ctx.translate(-px,-y);cargo(t<TWO?'dent0':'crush0',c.x,y,d,KM);ctx.restore();
+        contact(cs[0].x,FLOOR+4,128,17,.78);const tilt=t<TWO?d*(.085+jolt*.004):jolt*.0012,c=cs[0],px=c.x+d*84;ctx.save();ctx.translate(px,y);ctx.rotate(tilt);ctx.translate(-px,-y);cargo(t<TWO?'dent0':'crush0',c.x,y,d,KM);ctx.restore();
         streaks(mobileRendering?8:13,t-ONE,u=>[c.x+d*lerp(-66,96,u),FLOOR-lerp(20,44,hash(Math.round(u*99),7))],24,20);
       }
       if(cs[1].state===3){const c=cs[1];cargo('crush1',c.x+d*4,y-c.h,d,KM,{angle:d*.022+jolt*.0016});streaks(mobileRendering?5:9,t-TWO,u=>[c.x+d*lerp(-60,92,u),FLOOR-c.h-4-28*hash(Math.round(u*77),9)],46,40);}
-      if(cs[2].state===3){const c=cs[2];cargo('crush2',c.x,y,d,KM,{angle:jolt*.0012});streaks(mobileRendering?14:26,t-THREE,u=>[c.x+d*lerp(-98,98,u),FLOOR-lerp(18,86,hash(Math.round(u*131),5))],54,60);}
+      if(cs[2].state===3){const c=cs[2];contact(c.x,FLOOR+4,128,17,.78);cargo('crush2',c.x,y,d,KM,{angle:jolt*.0012});streaks(mobileRendering?14:26,t-THREE,u=>[c.x+d*lerp(-98,98,u),FLOOR-lerp(18,86,hash(Math.round(u*131),5))],54,60);}
       // Whatever is in the air, with its sling, block and cables.
       cs.forEach((c,i)=>{if(c.state===2){cargo('box'+i,c.x,y-c.h,d,KM);}});
       const k=hookAt(s,t);if(t>PARKED-.45&&k.h<700){
-        ctx.save();ctx.translate(k.x,y-k.h);ctx.rotate(k.a);const top=-1.24*64;for(const o of [-9,9])rope(o,-760,o*.8,top+12,3.4);
+        ctx.save();ctx.translate(k.x,y-k.h);ctx.rotate(k.a);const top=-1.24*64;for(const o of [-9,9])cable(o,-760,o*.8,top+12,3);
         legs(s,k,false,t);if(k.hold>=0&&cs[k.hold].state===1)cargo('box'+k.hold,0,SLING+TALL,d,KM);legs(s,k,true,t);cargo('hook',0,top+4,d,64);ctx.restore();
       }
     }};
@@ -589,5 +594,5 @@ const fatalScenes = (() => {
       }
     }};
 
-  return {angel,primitivo,peluche,tren,linares,gabriel,fernando,german,matias,dario,tools:{say,last,count,nervous,TAU,cargo,bowel,streaks,upright}};
+  return {angel,primitivo,peluche,tren,linares,gabriel,fernando,german,matias,dario,tools:{say,last,count,nervous,TAU,cargo,contact,bowel,streaks,upright}};
 })();

@@ -145,3 +145,69 @@ def crusted(m,paint,scale=1.5,rear=True):
         x=m.n.new('ShaderNodeSeparateXYZ');m.l.new(m.c.outputs['Object'],x.inputs[0]);q=m.math('ADD',fine,m.math('MULTIPLY',m.math('ADD',x.outputs['X'],.6),-.13))
     crust=m.ramp(q,(.60,0.),(.635,1.));col=m.mix(crust,col,m.mix(m.ramp(speck,(.35,0.),(.65,1.)),(.24,.23,.21),(.52,.51,.48)))
     m.set(color=col,rough=m.mix(crust,m.ramp(big,(.3,.30),(.7,.62)),.95),coat=m.mix(crust,.3,0.));return m.bump(crust,.8,.03).bump(speck,.18,.012).bump(fine,.15,.02)
+# --- Photographic finish -------------------------------------------------------
+# Sun and a photographed sky (the CC0 panoramas of Poly Haven that come with Blender)
+# instead of studio lamps, and paint that has spent years outdoors.
+def daylight(s,sky='city',power=.85,turn=0,sun=4.2,aim=(.55,.62,-.56),soft=.6,tint=(1,.93,.82),ground=(.20,.145,.10),floor=0):
+    """`aim` is where the sun points; the ground is not seen but lights from below."""
+    n=s.world.node_tree.nodes;l=s.world.node_tree.links;n.clear();c=n.new('ShaderNodeTexCoord');m=n.new('ShaderNodeMapping');m.inputs['Rotation'].default_value=(0,0,turn);e=n.new('ShaderNodeTexEnvironment')
+    e.image=bpy.data.images.load(str(Path(bpy.utils.resource_path('LOCAL'))/'datafiles/studiolights/world'/f'{sky}.exr'));b=n.new('ShaderNodeBackground');b.inputs[1].default_value=power;o=n.new('ShaderNodeOutputWorld')
+    l.new(c.outputs['Generated'],m.inputs[0]);l.new(m.outputs[0],e.inputs[0]);l.new(e.outputs[0],b.inputs[0]);l.new(b.outputs[0],o.inputs[0])
+    d=bpy.data.lights.new('sun','SUN');d.energy=sun;d.angle=math.radians(soft);d.color=tint;q=bpy.data.objects.new('sun',d);s.collection.objects.link(q);q.rotation_euler=Vector(aim).to_track_quat('-Z','Y').to_euler()
+    if ground:
+        bpy.ops.mesh.primitive_plane_add(size=60,location=(0,0,floor));g=last();g.data.materials.append(flat(ground,.95).m);g.visible_camera=False
+class Worn(Mat):
+    """Coordinates of the world, or of the undented object when `rest` is set."""
+    def __init__(self,name,rest=False):
+        super().__init__(name)
+        if rest:a=self.n.new('ShaderNodeAttribute');a.attribute_name='sym';self.p=a.outputs['Vector']
+        else:self.p=self.n.new('ShaderNodeNewGeometry').outputs['Position']
+        class Sockets:outputs={'Object':self.p}
+        self.c=Sockets
+    def axis(self,source,i):
+        x=self.n.new('ShaderNodeSeparateXYZ');self.l.new(source,x.inputs[0]);return x.outputs[i]
+    def corner(self,radius=.012):
+        """1 along the edges of the object, whatever its mesh."""
+        b=self.n.new('ShaderNodeBevel');b.samples=6;b.inputs['Radius'].default_value=radius;g=self.n.new('ShaderNodeNewGeometry');d=self.n.new('ShaderNodeVectorMath');d.operation='DOT_PRODUCT';self.l.new(b.outputs[0],d.inputs[0]);self.l.new(g.outputs['Normal'],d.inputs[1])
+        return self.ramp(self.math('SUBTRACT',1,d.outputs['Value']),(.006,0.),(.13,1.))
+    def nook(self,distance=.22,low=.35,high=.92):
+        a=self.n.new('ShaderNodeAmbientOcclusion');a.samples=8;a.inputs['Distance'].default_value=distance;return self.ramp(a.outputs['AO'],(low,0.),(high,1.))
+    def facing_up(self):return self.ramp(self.axis(self.n.new('ShaderNodeNewGeometry').outputs['Normal'],2),(.35,0.),(.95,1.))
+    def add(self,*v):
+        t=v[0]
+        for q in v[1:]:t=self.math('ADD',t,q)
+        return t
+    def times(self,*v):
+        t=v[0]
+        for q in v[1:]:t=self.math('MULTIPLY',t,q)
+        return t
+RUST=((.24,(.030,.012,.007)),(.46,(.115,.040,.014)),(.62,(.235,.090,.032)),(.80,(.36,.17,.075)))
+DUST=(.36,.27,.185)
+def weathered(color,name='paint',wear=.5,rust=.5,dust=.5,fade=.3,gloss=.40,streak=.6,edge=.012,rest=False,decal=None,low=.5,scale=1.0,metal=(.34,.33,.32)):
+    """Paint after years in the sun: faded, stained from top to bottom, chipped to primer
+    and steel on the edges, rusty around the chips, grimy in the corners, dusty below `low`."""
+    m=Worn(name,rest);k=scale;big=m.noise(1.3*k,7,.62);mid=m.noise(7*k,9,.68);fine=m.noise(38*k,9,.72);grit=m.noise(150*k,4,.6)
+    lum=sum(color)/3;pale=tuple(c*(1-fade)+fade*(lum*.75+.16) for c in color);paint=m.mix(m.ramp(m.add(m.times(big,.7),m.times(mid,.3)),(.36,0.),(.66,1.)),tuple(c*.80 for c in color),pale)
+    if decal:paint=decal(m,paint,fine,mid)
+    runs=m.ramp(m.noise(11*k,7,.66,(1,1,.045)),(.50,0.),(.74,1.));paint=m.mix(m.times(runs,streak*.62),paint,tuple(c*.30+.018 for c in color));wash=m.ramp(m.noise(17*k,6,.6,(1,1,.03)),(.58,0.),(.76,1.));paint=m.mix(m.times(wash,streak*.22),paint,tuple(min(1,c*.8+.22) for c in color))
+    paint=m.mix(m.times(m.ramp(fine,(.35,1.),(.60,0.)),.22),paint,tuple(c*.55 for c in color))
+    ridge=m.corner(edge);chip=m.add(m.times(ridge,.10+.26*wear),m.times(mid,.55),m.times(fine,.45));spots=m.ramp(m.add(m.times(m.noise(15*k,12,.78),.8),m.times(big,.2)),(.665-.085*rust,0.),(.69-.085*rust,1.))
+    bare=m.ramp(chip,(.665,0.),(.685,1.));halo=m.ramp(chip,(.58,0.),(.68,1.));hurt=m.math('MAXIMUM',bare,m.times(spots,min(1,rust*1.6)))
+    drip=m.times(m.ramp(m.noise(21*k,7,.7,(1,1,.05)),(.53,0.),(.66,1.)),m.ramp(big,(.42,0.),(.58,1.)),rust*.95)
+    oxide=m.ramp(m.add(m.times(fine,.7),m.times(grit,.3)),*RUST);col=m.mix(m.times(halo,.42*rust+.1),paint,(.13,.052,.024));col=m.mix(drip,col,m.mix(.35,oxide,(.16,.060,.022)))
+    steel=m.times(m.ramp(chip,(.735,0.),(.76,1.)),m.ramp(mid,(.50,0.),(.60,1.)),1-rust*.6);col=m.mix(hurt,col,m.mix(steel,oxide,metal))
+    nook=m.nook();col=m.mix(m.times(m.math('SUBTRACT',1,nook),.72),col,m.mix(.5,tuple(c*.16 for c in color),(.030,.022,.016)))
+    settle=m.times(m.facing_up(),m.ramp(mid,(.30,.35),(.66,1.)),.80*dust)
+    if low:ground=m.ramp(m.add(m.times(m.axis(m.p,2),1/low),m.times(mid,-.9)),(-.30,1.),(.55,0.));settle=m.math('MAXIMUM',settle,m.times(ground,m.ramp(m.noise(6*k,8,.7,(1,1,.35)),(.36,.25),(.62,1.)),1.5*dust))
+    col=m.mix(settle,col,m.mix(m.times(fine,.6),DUST,tuple(c*.62 for c in DUST)))
+    rough=m.mix(m.math('MAXIMUM',hurt,settle),m.mix(m.ramp(mid,(.30,0.),(.72,1.)),gloss*.82,min(1,gloss*1.55)),.92)
+    m.set(color=col,rough=rough,metal=m.times(steel,hurt,.9));return m.bump(hurt,-.55,.006*k**-.5).bump(fine,.10,.006).bump(grit,.05,.004).bump(m.noise(2.6*k,3,.5),.16,.03)
+def iron(name='iron',base=(.30,.295,.29),rust=.4,polish=.34,grease=.3,dust=.25,edge=.008,scale=1.0,rest=False):
+    """Bare or galvanised steel in use: bright where it rubs, brown and greasy elsewhere."""
+    m=Worn(name,rest);k=scale;big=m.noise(3*k,8,.66);mid=m.noise(14*k,10,.72);fine=m.noise(70*k,8,.7);ridge=m.corner(edge);body=m.mix(m.ramp(mid,(.3,0.),(.7,1.)),tuple(c*.45 for c in base),base)
+    r=m.ramp(m.add(m.times(big,.45),m.times(mid,.55),m.times(ridge,-.22)),(.60-.17*rust,0.),(.68-.12*rust,1.));oxide=m.ramp(fine,*RUST);col=m.mix(r,body,oxide);nook=m.nook(.10);col=m.mix(m.times(m.math('SUBTRACT',1,nook),.5+.4*grease),col,(.014,.011,.009))
+    settle=m.times(m.facing_up(),m.ramp(mid,(.35,.2),(.7,1.)),dust);col=m.mix(settle,col,DUST)
+    m.set(color=col,metal=m.times(m.math('SUBTRACT',1,m.math('MAXIMUM',r,settle)),.95),rough=m.mix(m.math('MAXIMUM',r,settle),m.ramp(fine,(.3,polish*.75),(.7,min(1,polish*1.5))),.90));return m.bump(mid,.18,.008).bump(fine,.14,.004)
+def tyred(name='tyre',dust=.6,scale=1.0):
+    m=Worn(name);mid=m.noise(9*scale,9,.7);fine=m.noise(80*scale,6,.7);nook=m.nook(.05);body=m.mix(m.ramp(fine,(.3,0.),(.7,1.)),(.016,.0155,.015),(.040,.038,.036))
+    return m.set(color=m.mix(m.times(m.math('MAXIMUM',m.ramp(mid,(.36,.10),(.70,.85)),m.times(m.math('SUBTRACT',1,nook),.9)),dust),body,(.25,.185,.125)),rough=.86).bump(fine,.22,.003)
