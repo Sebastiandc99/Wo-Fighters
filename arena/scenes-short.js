@@ -3,7 +3,7 @@
 // fatalities of arena/scenes-fatal.js: owner, cam, update, back, draw, top.
 const shortScenes = (() => {
   const {RED,clamp,ease,rnd,hash,within,spray,cloud,smoke,pool,splash,toss,remains,helmet,figure,body,skin,outline,follow,spring,kick,track,pause,hit,shadow,walk,owner,rope,skeleton,collapse,shout,stamp,coils,crater}=gore;
-  const {say,last,count,nervous,TAU,cargo,bowel,streaks,upright}=fatalScenes.tools;
+  const {say,last,count,nervous,TAU,cargo,contact,bowel,streaks,upright}=fatalScenes.tools;
   const lit=paint=>{ctx.save();ctx.globalCompositeOperation='lighter';paint();ctx.restore();};
   // The body pressed flat on the floor, in perspective, head away from the owner.
   function flat(s,x,{thick=.36,sx=2,alpha=1}={}){
@@ -66,7 +66,7 @@ const shortScenes = (() => {
   function forklift(s,t,load){
     const d=s.dir,p=pose(s,t),z=raised(s,t),g=gap(t),sag=spring(s,'sag')*.0016,o=s.owner,rolled=(wheelbase(s,t)+REACH),put=(name,at=[0,0,0])=>cargo(name,0,0,d,KL,{at,lift:true});
     const turn=(r)=>{const n=Math.floor(-rolled/(r*KL)/(TAU/30));return ((n%5)+5)%5;};
-    ctx.fillStyle='rgba(0,0,0,.5)';ctx.beginPath();ctx.ellipse(p.x-d*52,FLOOR+9,128,15,0,0,TAU);ctx.fill();
+    contact(p.x-d*52,FLOOR+7,150,22,.74);
     ctx.save();ctx.translate(p.x-d*AXLE/2,p.y);ctx.rotate(p.a);ctx.translate(d*AXLE/2,0);
     put('cabin');
     // At the wheel, seen from the belt up; the hull hides the rest.
